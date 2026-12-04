@@ -1,0 +1,13 @@
+{
+  "rules": {
+    "AWS_KEY": "block", "OPENAI_KEY": "block", "GITHUB_TOKEN": "block",
+    "GOOGLE_API_KEY": "block", "PRIVATE_KEY": "block", "JWT": "redact",
+    "HIGH_ENTROPY_SECRET": "warn",
+    "AADHAAR": "redact", "PAN": "redact", "CREDIT_CARD": "redact",
+    "BANK_ACCOUNT": "redact", "PASSPORT_IN": "redact", "IFSC": "warn",
+    "PHONE_IN": "warn", "EMAIL": "warn",
+    "SOURCE_CODE": "warn", "CONFIDENTIAL_MARKER": "warn"
+  },
+  "unapproved_tool_with_any_sensitive": "block",
+  "default": "allow"
+}

@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Shadow AI Guard",
+  "version": "0.1.0",
+  "description": "Finds AI tools in use and stops sensitive data being sent to them.",
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://gemini.google.com/*",
+        "https://claude.ai/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "options_page": "options.html",
+  "permissions": ["storage", "tabs", "alarms", "management"],
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://gemini.google.com/*",
+    "https://claude.ai/*",
+    "http://localhost:8000/*"
+  ]
+}
