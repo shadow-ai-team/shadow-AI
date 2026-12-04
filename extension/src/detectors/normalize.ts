@@ -33,8 +33,8 @@ function isDigit(c: string | undefined): boolean {
   return c !== undefined && c >= "0" && c <= "9";
 }
 
-export function normalize(input: string): Normalized {
-  // ---- Pass 1: NFKC, remove zero-width characters, map look-alikes ----
+export function normalize(input: string, options: { joinDigits?: boolean } = {}): Normalized {
+  const joinDigits = options.joinDigits ?? true;  // ---- Pass 1: NFKC, remove zero-width characters, map look-alikes ----
   const chars: string[] = [];
   const s1: number[] = [];
   const e1: number[] = [];
@@ -63,7 +63,7 @@ export function normalize(input: string): Normalized {
 
   for (let k = 0; k < chars.length; k++) {
     const c = chars[k];
-    if (DIGIT_SEPARATORS.has(c) && isDigit(chars[k - 1]) && isDigit(chars[k + 1])) {
+    if (joinDigits && DIGIT_SEPARATORS.has(c) && isDigit(chars[k - 1]) && isDigit(chars[k + 1])) {
       continue; // skip the separator
     }
     text.push(c);

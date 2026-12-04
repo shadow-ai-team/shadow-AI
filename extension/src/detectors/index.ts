@@ -1,18 +1,26 @@
-import { normalize, noNormalize } from "./normalize";
+import { normalize, noNormalize, type Normalized } from "./normalize";
 import { detectPII } from "./pii";
+import { detectSecrets } from "./secrets";
+import { detectOther } from "./other";
+import { computeScore } from "./score";
 import type { Match, DetectionResult } from "./types";
 
 export type { Match, DetectionResult } from "./types";
 
 export interface ScanOptions {
-  normalize?: boolean; // default true; false is used by the CLI's --no-normalize
+  normalize?: boolean; // default true; false = the CLI's --no-normalize
 }
 
 const RANK = { high: 3, medium: 2, low: 1 } as const;
 
-// When two matches overlap, keep the more confident one (then the longer one).
+// Categories that cover a whole block and should not compete in dedupe
+const BLOCK_CATEGORIES = new Set(["SOURCE_CODE"]);
+
 function dedupe(matches: Match[]): Match[] {
-  const sorted = [...matches].sort(
+  const blocks = matches.filter((m) => BLOCK_CATEGORIES.has(m.category));
+  const values = matches.filter((m) => !BLOCK_CATEGORIES.has(m.category));
+
+  const sorted = [...values].sort(
     (a, b) =>
       RANK[b.confidence] - RANK[a.confidence] ||
       (b.end - b.start) - (a.end - a.start) ||
@@ -20,37 +28,41 @@ function dedupe(matches: Match[]): Match[] {
   );
   const kept: Match[] = [];
   for (const m of sorted) {
-    const overlaps = kept.some((k) => m.start < k.end && k.start < m.end);
-    if (!overlaps) kept.push(m);
+    if (!kept.some((k) => m.start < k.end && k.start < m.end)) kept.push(m);
   }
-  return kept.sort((a, b) => a.start - b.start);
+  return [...kept, ...blocks].sort((a, b) => a.start - b.start);
 }
 
-export function scan(text: string, options: ScanOptions = {}): DetectionResult {
-  const t0 = performance.now();
-
-  // 1. Clean the text (or not, for the before/after test)
-  const norm = options.normalize === false ? noNormalize(text) : normalize(text);
-
-  // 2. Run detectors on the clean text
-  const found = detectPII(norm.text);
-  // (Day 4 adds: ...detectSecrets(norm.text), ...detectOther(norm.text))
-
-  // 3. Map positions back to the ORIGINAL text
-  const mapped = found.map((m) => ({
+// Turn positions in the cleaned text back into positions in the original
+function mapBack(found: Match[], norm: Normalized): Match[] {
+  return found.map((m) => ({
     ...m,
     start: norm.starts[m.start],
     end: norm.ends[m.end - 1],
   }));
+}
 
-  // 4. Remove overlaps
-  const matches = dedupe(mapped);
+export function scan(text: string, options: ScanOptions = {}): DetectionResult {
+  const t0 = performance.now();
+  const useNormalize = options.normalize !== false;
+
+  // Clean text for PII (digits joined) and for secrets/code (digits NOT joined)
+  const piiText = useNormalize ? normalize(text) : noNormalize(text);
+  const rawText = useNormalize ? normalize(text, { joinDigits: false }) : piiText;
+
+  const found = [
+    ...mapBack(detectPII(piiText.text), piiText),
+    ...mapBack(detectSecrets(rawText.text), rawText),
+    ...mapBack(detectOther(rawText.text), rawText),
+  ];
+
+  const matches = dedupe(found);
   const categories = [...new Set(matches.map((m) => m.category))].sort();
 
   return {
     categories,
     matches,
-    score: 0, // Day 4
+    score: computeScore(categories),
     ms: performance.now() - t0,
   };
 }
