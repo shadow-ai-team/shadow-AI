@@ -23,9 +23,19 @@ await esbuild.build({
   outfile: "dist/background.js",
 });
 
+// Registration page script (Jhanavi's code)
+await esbuild.build({
+  entryPoints: ["src/register/register.ts"],
+  bundle: true,
+  format: "iife",
+  target: "chrome120",
+  outfile: "dist/register.js",
+});
+
 // Copy the non-code files
 cpSync("manifest.json", "dist/manifest.json");
 cpSync("config", "dist/config", { recursive: true });
 cpSync("src/options/options.html", "dist/options.html");
+cpSync("src/register/register.html", "dist/register.html");
 
 console.log("Build done -> dist/");
