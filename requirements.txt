@@ -1,0 +1,6 @@
+faker
+pandas
+streamlit
+plotly
+requests
+pytest

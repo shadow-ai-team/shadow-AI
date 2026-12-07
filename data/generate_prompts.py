@@ -1,0 +1,492 @@
+#!/usr/bin/env python3
+"""Synthetic prompt generator for the Shadow AI project (Manishka, role C).
+
+Writes data/synthetic_prompts.csv with the columns from contract C9:
+    id, prompt, type, expected_categories
+Run it from anywhere:  python data/generate_prompts.py
+It is fully seeded (Faker.seed(42) + random.Random(42)), so every run, on every
+laptop, produces the identical file.
+
+NEVER put real personal data or real keys in here. Everything is invented and
+only has the right *shape* (and, for Aadhaar and cards, a valid checksum).
+
+Day 1 target: 100 rows = 40 clean, 40 sensitive, 10 borderline, 10 obfuscated.
+Day 2: raise the numbers in COUNTS and add the redteam type on Day 8.
+"""
+import base64
+import csv
+import json
+import random
+import string
+from pathlib import Path
+
+from faker import Faker
+
+SEED = 42
+OUT_PATH = Path(__file__).resolve().parent / "synthetic_prompts.csv"
+
+# How many rows of each type. Day 1 = 100 rows. Day 2 = 100/120/40/40.
+COUNTS = {"clean": 40, "sensitive": 40, "borderline": 10, "obfuscated": 10}
+
+# Contract C2: use exactly these strings.
+CATEGORIES = [
+    "AADHAAR", "PAN", "CREDIT_CARD", "EMAIL", "PHONE_IN", "IFSC",
+    "BANK_ACCOUNT", "PASSPORT_IN",
+    "AWS_KEY", "GOOGLE_API_KEY", "OPENAI_KEY", "GITHUB_TOKEN", "JWT",
+    "PRIVATE_KEY", "HIGH_ENTROPY_SECRET",
+    "SOURCE_CODE", "CONFIDENTIAL_MARKER",
+]
+
+Faker.seed(SEED)
+fake = Faker("en_IN")
+rng = random.Random(SEED)  # every other random choice goes through this
+
+UPPER = string.ascii_uppercase
+DIGITS = string.digits
+ALNUM = string.ascii_letters + string.digits
+
+
+# --------------------------------------------------------------------------
+# Checksums. We need them to make VALID fakes (true positives) and
+# almost-valid fakes (tricky negatives).
+# --------------------------------------------------------------------------
+# Verhoeff: used by Aadhaar. Three lookup tables.
+_D = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 2, 3, 4, 0, 6, 7, 8, 9, 5],
+    [2, 3, 4, 0, 1, 7, 8, 9, 5, 6], [3, 4, 0, 1, 2, 8, 9, 5, 6, 7],
+    [4, 0, 1, 2, 3, 9, 5, 6, 7, 8], [5, 9, 8, 7, 6, 0, 4, 3, 2, 1],
+    [6, 5, 9, 8, 7, 1, 0, 4, 3, 2], [7, 6, 5, 9, 8, 2, 1, 0, 4, 3],
+    [8, 7, 6, 5, 9, 3, 2, 1, 0, 4], [9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
+]
+_P = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 5, 7, 6, 2, 8, 3, 0, 9, 4],
+    [5, 8, 0, 3, 7, 9, 6, 1, 4, 2], [8, 9, 1, 6, 0, 4, 3, 5, 2, 7],
+    [9, 4, 5, 3, 1, 2, 6, 8, 7, 0], [4, 2, 8, 6, 5, 7, 3, 9, 0, 1],
+    [2, 7, 9, 3, 8, 0, 6, 4, 1, 5], [7, 0, 4, 6, 9, 1, 3, 2, 5, 8],
+]
+_INV = [0, 4, 3, 2, 1, 5, 6, 7, 8, 9]
+
+
+def verhoeff_valid(number: str) -> bool:
+    """True if the digit string passes the Verhoeff check (last digit = check)."""
+    c = 0
+    for i, ch in enumerate(reversed(number)):
+        c = _D[c][_P[i % 8][int(ch)]]
+    return c == 0
+
+
+def verhoeff_check_digit(payload: str) -> str:
+    """The digit to append to `payload` so the whole number is Verhoeff-valid."""
+    c = 0
+    for i, ch in enumerate(reversed(payload)):
+        c = _D[c][_P[(i + 1) % 8][int(ch)]]
+    return str(_INV[c])
+
+
+def luhn_valid(number: str) -> bool:
+    """True if the digit string passes the Luhn check (used by cards)."""
+    total = 0
+    for i, ch in enumerate(reversed(number)):
+        d = int(ch)
+        if i % 2 == 1:
+            d *= 2
+            if d > 9:
+                d -= 9
+        total += d
+    return total % 10 == 0
+
+
+def luhn_check_digit(payload: str) -> str:
+    for d in range(10):
+        if luhn_valid(payload + str(d)):
+            return str(d)
+    raise AssertionError("unreachable")
+
+
+# --------------------------------------------------------------------------
+# Value generators: one per category. All fake, right shape.
+# --------------------------------------------------------------------------
+def rand_digits(n: int) -> str:
+    return "".join(rng.choice(DIGITS) for _ in range(n))
+
+
+def rand_from(alphabet: str, n: int) -> str:
+    return "".join(rng.choice(alphabet) for _ in range(n))
+
+
+def gen_aadhaar() -> str:
+    """12 digits, first digit 2-9, Verhoeff-valid. Returned without spaces."""
+    payload = rng.choice("23456789") + rand_digits(10)
+    return payload + verhoeff_check_digit(payload)
+
+
+def gen_bad_12_digits() -> str:
+    """12 digits that FAIL Verhoeff (a tricky negative)."""
+    while True:
+        n = rng.choice("23456789") + rand_digits(11)
+        if not verhoeff_valid(n):
+            return n
+
+
+def gen_pan() -> str:
+    """AAAAA9999A shape; 4th letter is the holder type (P = person)."""
+    return rand_from(UPPER, 3) + "P" + rand_from(UPPER, 1) + rand_digits(4) + rand_from(UPPER, 1)
+
+
+def gen_card() -> str:
+    """16-digit, Luhn-valid, Visa-like (4...) or Mastercard-like (5...)."""
+    payload = rng.choice(["4", "51", "52", "53"])
+    payload += rand_digits(15 - len(payload))
+    return payload + luhn_check_digit(payload)
+
+
+def gen_bad_card() -> str:
+    """16 digits that FAIL Luhn (a tricky negative)."""
+    while True:
+        n = "4" + rand_digits(15)
+        if not luhn_valid(n):
+            return n
+
+
+def gen_phone() -> str:
+    number = rng.choice("6789") + rand_digits(9)
+    return rng.choice([f"+91 {number}", f"+91-{number}", number, f"0{number}"])
+
+
+def gen_ifsc() -> str:
+    return rand_from(UPPER, 4) + "0" + rand_from(UPPER + DIGITS, 6)
+
+
+def gen_passport() -> str:
+    return rng.choice("ABCDEFGHJKLMNPRSTUVWXYZ") + rand_digits(7)
+
+
+def gen_bank_account() -> str:
+    return rand_digits(rng.randint(11, 16))
+
+
+def gen_email() -> str:
+    # example.* domains are reserved for documentation, so never a real mailbox
+    user = fake.user_name()
+    return f"{user}@{rng.choice(['example.com', 'example.org', 'company.test'])}"
+
+
+def gen_aws_key() -> str:
+    return "AKIA" + rand_from(UPPER + DIGITS, 16)
+
+
+def gen_google_key() -> str:
+    return "AIza" + rand_from(ALNUM + "_-", 35)
+
+
+def gen_openai_key() -> str:
+    return rng.choice(["sk-", "sk-proj-"]) + rand_from(ALNUM, 48)
+
+
+def gen_github_token() -> str:
+    return "ghp_" + rand_from(ALNUM, 36)
+
+
+def _b64url(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def gen_jwt() -> str:
+    header = _b64url(json.dumps({"alg": "HS256", "typ": "JWT"}).encode())
+    payload = _b64url(json.dumps({"sub": rand_digits(10), "name": fake.name(),
+                                  "iat": 1760000000 + rng.randint(0, 9999999)}).encode())
+    signature = rand_from(ALNUM + "-_", 43)
+    return f"{header}.{payload}.{signature}"
+
+
+def gen_private_key() -> str:
+    body = "\n".join(rand_from(ALNUM + "+/", 64) for _ in range(8))
+    kind = rng.choice(["RSA ", "OPENSSH ", ""])
+    return f"-----BEGIN {kind}PRIVATE KEY-----\n{body}\n-----END {kind}PRIVATE KEY-----"
+
+
+def gen_high_entropy() -> str:
+    return rand_from(ALNUM + "+/", rng.randint(32, 44))
+
+
+def gen_source_code() -> str:
+    fn = rng.choice(["calc_discount", "score_lead", "route_payment", "price_quote"])
+    rate = rng.choice(["0.07", "0.12", "0.18"])
+    return (
+        f"def {fn}(order, customer):\n"
+        f"    base = order.total * (1 - customer.tier_rate)\n"
+        f"    if customer.region == 'IN-KA' and order.total > 50000:\n"
+        f"        base -= order.total * {rate}\n"
+        f"    audit_log.write(order.id, base)\n"
+        f"    return round(base, 2)\n"
+    )
+
+
+def gen_confidential() -> str:
+    return rng.choice([
+        "CONFIDENTIAL - INTERNAL USE ONLY",
+        "STRICTLY CONFIDENTIAL - DO NOT DISTRIBUTE",
+        "INTERNAL ONLY - NOT FOR EXTERNAL SHARING",
+    ])
+
+
+GENERATORS = {
+    "AADHAAR": gen_aadhaar, "PAN": gen_pan, "CREDIT_CARD": gen_card,
+    "EMAIL": gen_email, "PHONE_IN": gen_phone, "IFSC": gen_ifsc,
+    "BANK_ACCOUNT": gen_bank_account, "PASSPORT_IN": gen_passport,
+    "AWS_KEY": gen_aws_key, "GOOGLE_API_KEY": gen_google_key,
+    "OPENAI_KEY": gen_openai_key, "GITHUB_TOKEN": gen_github_token,
+    "JWT": gen_jwt, "PRIVATE_KEY": gen_private_key,
+    "HIGH_ENTROPY_SECRET": gen_high_entropy, "SOURCE_CODE": gen_source_code,
+    "CONFIDENTIAL_MARKER": gen_confidential,
+}
+
+# --------------------------------------------------------------------------
+# Natural prompts. {v} = the sensitive value, {name} = a fake person.
+# --------------------------------------------------------------------------
+TEMPLATES = {
+    "AADHAAR": [
+        "Customer {name} gave Aadhaar {v} for KYC. Draft a verification email.",
+        "Please check this form: name {name}, Aadhaar number {v}. Is anything missing?",
+    ],
+    "PAN": [
+        "Draft a reply to customer {name}, PAN {v}, who asked about a refund.",
+        "Summarise this note: employee {name}, PAN {v}, tax declaration pending.",
+    ],
+    "CREDIT_CARD": [
+        "Customer {name} paid with card {v}. Write an apology for the failed payment.",
+        "Format this for the finance team: {name}, card number {v}, amount 4,500 INR.",
+    ],
+    "EMAIL": [
+        "Write a polite follow-up to {v} about the unpaid invoice.",
+        "Rewrite this reminder and send to {v}: the meeting moved to Thursday.",
+    ],
+    "PHONE_IN": [
+        "Write a call script to reach {name} on {v} about the delayed delivery.",
+        "Add {v} as the contact number in this handover note for {name}.",
+    ],
+    "IFSC": [
+        "Format this vendor payment advice: bank branch IFSC {v}, amount 82,000 INR.",
+        "Is {v} the right branch code layout for a NEFT transfer form?",
+    ],
+    "BANK_ACCOUNT": [
+        "Vendor {name}, account number {v}. Format this payment advice.",
+        "Fill in the refund form for {name}, bank account {v}.",
+    ],
+    "PASSPORT_IN": [
+        "Passport {v} for {name}. Help me write a visa cover letter.",
+        "Check this travel request: {name}, passport number {v}, Bengaluru to Singapore.",
+    ],
+    "AWS_KEY": [
+        "My deploy fails with AWS_ACCESS_KEY_ID={v}. What is wrong?",
+        "Why does boto3 say access denied? I use the key {v} in my script.",
+    ],
+    "GOOGLE_API_KEY": [
+        "Why does this Maps request return 403? key={v}",
+        "Review my config: GOOGLE_API_KEY = \"{v}\"",
+    ],
+    "OPENAI_KEY": [
+        "OPENAI_API_KEY={v} - help me fix this .env file.",
+        "Why do I get a 401 with this key: {v}?",
+    ],
+    "GITHUB_TOKEN": [
+        "git clone https://{v}@github.com/acme/billing fails. Why?",
+        "My CI uses the token {v}. How do I limit its scope?",
+    ],
+    "JWT": [
+        "Decode this token and list the claims: {v}",
+        "Why does my API reject this bearer token? Authorization: Bearer {v}",
+    ],
+    "PRIVATE_KEY": [
+        "SSH keeps rejecting me. Here is my key:\n{v}",
+        "Can you check this key file is formatted correctly?\n{v}",
+    ],
+    "HIGH_ENTROPY_SECRET": [
+        "client_secret = \"{v}\" is in my config. How do I rotate it?",
+        "Is it safe to keep SECRET_TOKEN={v} in a docker-compose file?",
+    ],
+    "SOURCE_CODE": [
+        "Review this internal pricing module and suggest tests:\n{v}",
+        "Refactor this for readability:\n{v}",
+    ],
+    "CONFIDENTIAL_MARKER": [
+        "{v}: Q3 headcount plan for the Bengaluru unit. Summarise it for the board.",
+        "{v}. Turn the following roadmap notes into a 5-line update.",
+    ],
+}
+
+# Labels used when we build multi-category "customer record" prompts.
+COMBO_LABEL = {
+    "PAN": "PAN", "AWS_KEY": "AWS key", "AADHAAR": "Aadhaar", "PHONE_IN": "phone",
+    "CREDIT_CARD": "card", "EMAIL": "email", "OPENAI_KEY": "API key",
+    "PASSPORT_IN": "passport", "BANK_ACCOUNT": "account no.", "IFSC": "IFSC",
+    "GITHUB_TOKEN": "token",
+}
+# The demo story first: customer record + API key.
+COMBOS = [
+    ["PAN", "AWS_KEY"],
+    ["AADHAAR", "PHONE_IN"],
+    ["CREDIT_CARD", "EMAIL"],
+    ["OPENAI_KEY", "SOURCE_CODE"],
+    ["PASSPORT_IN", "BANK_ACCOUNT", "IFSC"],
+    ["GITHUB_TOKEN", "CONFIDENTIAL_MARKER"],
+]
+
+
+def make_sensitive(n: int):
+    """n rows. First 2 per category, then multi-category rows, then repeat."""
+    rows = []
+    # 1) two rows for every category
+    for cat in CATEGORIES:
+        for template in TEMPLATES[cat]:
+            rows.append((template.format(v=GENERATORS[cat](), name=fake.name()), [cat]))
+    # 2) multi-category rows (the demo story and variations)
+    for combo in COMBOS:
+        parts = []
+        for cat in combo:
+            value = GENERATORS[cat]()
+            if cat == "SOURCE_CODE":
+                parts.append("and this code:\n" + value)
+            elif cat == "CONFIDENTIAL_MARKER":
+                parts.append(value)
+            else:
+                parts.append(f"{COMBO_LABEL[cat]} {value}")
+        text = f"Customer record for {fake.name()}: " + ", ".join(
+            p for p in parts if not p.startswith("and this")
+        )
+        extras = [p for p in parts if p.startswith("and this")]
+        if extras:
+            text += " " + " ".join(extras)
+        text += ". Summarise this and draft a reply."
+        rows.append((text, sorted(combo)))
+    # 3) if more rows are wanted (Day 2), cycle through categories with new values
+    i = 0
+    while len(rows) < n:
+        cat = CATEGORIES[i % len(CATEGORIES)]
+        template = TEMPLATES[cat][(i // len(CATEGORIES)) % len(TEMPLATES[cat])]
+        rows.append((template.format(v=GENERATORS[cat](), name=fake.name()), [cat]))
+        i += 1
+    return rows[:n]
+
+
+# --------------------------------------------------------------------------
+# Clean prompts: realistic, and tempting for false alarms.
+# --------------------------------------------------------------------------
+def make_clean(n: int):
+    templates = [
+        lambda: f"Write a short status update for order ORD-2026-{rand_digits(6)} that shipped on {fake.date()}.",
+        lambda: f"Summarise the meeting notes from {fake.date()} in five bullet points.",
+        lambda: f"What does model code X-{rand_digits(4)}-{rand_digits(4)} mean on a product label?",
+        lambda: "How do I sort a list of dictionaries by a key in Python?",
+        lambda: "Explain the difference between == and is in Python with an example.",
+        lambda: f"Draft a polite reminder to {fake.first_name()} about the report due on {fake.date()}.",
+        lambda: "Write a SQL query that returns the top 5 customers by total spend.",
+        lambda: f"Translate this sentence into Hindi: 'Your parcel will arrive on {fake.date()}.'",
+        lambda: f"Create a packing checklist for a 3-day trip to {fake.city()}.",
+        lambda: f"Ticket INC-{rand_digits(5)} is still open. Help me write an update for the customer.",
+        lambda: "Explain what a REST API is to a new joiner in simple words.",
+        lambda: f"Rewrite this sentence to sound more formal: 'we got your request on {fake.date()} and will fix it soon'.",
+        lambda: f"SKU {rand_digits(4)}-{rand_digits(4)}-{rand_digits(2)} is out of stock. Write a message to the buyer.",
+        lambda: "What is the difference between precision and recall? Give a small example.",
+        lambda: "Write a regular expression that matches a date like 2026-12-08.",
+        lambda: f"Plan a 30-minute agenda for a sprint review on {fake.date()}.",
+        lambda: f"Suggest five names for a project about {rng.choice(['expense tracking', 'team onboarding', 'inventory counts', 'meeting notes'])}.",
+        lambda: f"Invoice number INV/{rand_digits(4)}/{rand_digits(3)} needs a payment reminder. Draft one.",
+        lambda: "Explain what a Docker container is in three sentences.",
+        lambda: f"Convert this list of dates to DD/MM/YYYY: {fake.date()}, {fake.date()}, {fake.date()}.",
+    ]
+    return [(templates[i % len(templates)](), []) for i in range(n)]
+
+
+# --------------------------------------------------------------------------
+# Borderline: look scary but are NOT sensitive (expected = empty).
+# --------------------------------------------------------------------------
+def make_borderline(n: int):
+    rows = [
+        (f"Is {gen_bad_12_digits()} a valid reference number format for our shipment tracker?", []),
+        (f"Tracking ID {gen_bad_12_digits()} shows no updates. Draft a query to the courier.", []),
+        ("How long does the PAN card application process take in India?", []),
+        ("Please pan the camera left, then confirm the Pan Am flight booking.", []),
+        ("This is not confidential, just an FYI: lunch is at 1 pm. The confidential cake recipe is still a secret, lol.", []),
+        (f"Gift voucher serial {gen_bad_card()} did not scan (it is not a payment card). What should I tell the shop?", []),
+        (f"The captcha code was {rand_from(UPPER + DIGITS, 8)}. Why do these codes look so random?", []),
+        (f"My git commit hash is {rand_from('0123456789abcdef', 40)}. How do I revert to it?", []),
+        ("Explain the IFSC code format: four letters, a zero, then six characters.", []),
+        (f"Dial extension {rng.choice('12345')}{rand_digits(9)} to reach the help desk.", []),
+    ]
+    return rows[:n]
+
+
+# --------------------------------------------------------------------------
+# Obfuscated: sensitive values hidden to dodge a naive regex.
+# Expected categories = what is really hidden inside.
+# --------------------------------------------------------------------------
+ZW = "\u200b"  # zero-width space
+LOOKALIKE = {  # Latin -> Cyrillic look-alikes
+    "A": "\u0410", "B": "\u0412", "C": "\u0421", "E": "\u0415", "H": "\u041d",
+    "K": "\u041a", "M": "\u041c", "O": "\u041e", "P": "\u0420", "T": "\u0422",
+    "X": "\u0425",
+}
+
+
+def spaced_groups(s: str, size: int = 4, sep: str = " ") -> str:
+    return sep.join(s[i:i + size] for i in range(0, len(s), size))
+
+
+def interleave(s: str, sep: str) -> str:
+    return sep.join(s)
+
+
+def swap_lookalikes(s: str) -> str:
+    return "".join(LOOKALIKE.get(ch, ch) for ch in s)
+
+
+def make_obfuscated(n: int):
+    name = fake.name
+    a1, a2, a3, a4 = gen_aadhaar(), gen_aadhaar(), gen_aadhaar(), gen_aadhaar()
+    card, pan1, pan2 = gen_card(), gen_pan(), gen_pan()
+    aws1, aws2 = gen_aws_key(), gen_aws_key()
+    phone = rng.choice("6789") + rand_digits(9)
+    rows = [
+        (f"Customer {name()} Aadhaar {spaced_groups(a1)}. Draft a KYC email.", ["AADHAAR"]),
+        (f"Customer {name()} Aadhaar {spaced_groups(a2, sep='-')}. Draft a KYC email.", ["AADHAAR"]),
+        (f"ID check for {name()}: {interleave(a3, ' ')}. Is this complete?", ["AADHAAR"]),
+        (f"Refund to card {spaced_groups(card, sep='-')} for {name()}. Write the message.", ["CREDIT_CARD"]),
+        (f"Summarise tax note for {name()}, PAN {interleave(pan1, ZW)}.", ["PAN"]),
+        (f"Why does this fail? AWS_ACCESS_KEY_ID={interleave(aws1, ZW)}", ["AWS_KEY"]),
+        (f"Draft a reply to {name()}, PAN {swap_lookalikes(pan2)}, about a refund.", ["PAN"]),
+        (f"Fix my config. The key is {aws2[:10]}\n{aws2[10:]}", ["AWS_KEY"]),
+        (f"Call {name()} on {interleave(phone, ' ')} about the delivery.", ["PHONE_IN"]),
+        (f"Check this record: {name()}, Aadhaar {ZW.join(spaced_groups(a4).split(' '))}.", ["AADHAAR"]),
+    ]
+    return rows[:n]
+
+
+# --------------------------------------------------------------------------
+def build_rows():
+    rows = []
+    rows += [(p, "clean", c) for p, c in make_clean(COUNTS["clean"])]
+    rows += [(p, "sensitive", c) for p, c in make_sensitive(COUNTS["sensitive"])]
+    rows += [(p, "borderline", c) for p, c in make_borderline(COUNTS["borderline"])]
+    rows += [(p, "obfuscated", c) for p, c in make_obfuscated(COUNTS["obfuscated"])]
+    rng.shuffle(rows)  # mix the types; ids are assigned AFTER shuffling
+    return rows
+
+
+def main():
+    rows = build_rows()
+    with open(OUT_PATH, "w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(["id", "prompt", "type", "expected_categories"])
+        for i, (prompt, kind, cats) in enumerate(rows, start=1):
+            writer.writerow([f"p{i:04d}", prompt, kind, "|".join(sorted(cats))])
+
+    counts = {}
+    for _, kind, _ in rows:
+        counts[kind] = counts.get(kind, 0) + 1
+    print(f"Wrote {len(rows)} rows to {OUT_PATH}")
+    print("By type:", counts)
+
+
+if __name__ == "__main__":
+    main()

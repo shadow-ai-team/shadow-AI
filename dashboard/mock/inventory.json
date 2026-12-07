@@ -1,0 +1,74 @@
+[
+  {
+    "ai_tool": "chatgpt.com",
+    "name": "ChatGPT",
+    "vendor": "OpenAI",
+    "status": "approved",
+    "risk": 3,
+    "visits": 228,
+    "users": 4,
+    "incidents": 10,
+    "needs_review": false,
+    "last_seen": "2026-12-07T13:00:00Z"
+  },
+  {
+    "ai_tool": "gemini.google.com",
+    "name": "Gemini",
+    "vendor": "Google",
+    "status": "approved",
+    "risk": 2,
+    "visits": 297,
+    "users": 4,
+    "incidents": 15,
+    "needs_review": false,
+    "last_seen": "2026-12-07T05:00:00Z"
+  },
+  {
+    "ai_tool": "claude.ai",
+    "name": "Claude",
+    "vendor": "Anthropic",
+    "status": "unapproved",
+    "risk": 2,
+    "visits": 232,
+    "users": 3,
+    "incidents": 9,
+    "needs_review": false,
+    "last_seen": "2026-12-08T07:00:00Z"
+  },
+  {
+    "ai_tool": "perplexity.ai",
+    "name": "Perplexity",
+    "vendor": "Perplexity AI",
+    "status": "unapproved",
+    "risk": 4,
+    "visits": 125,
+    "users": 2,
+    "incidents": 8,
+    "needs_review": true,
+    "last_seen": "2026-12-07T08:00:00Z"
+  },
+  {
+    "ai_tool": "deepseek.com",
+    "name": "DeepSeek",
+    "vendor": "DeepSeek",
+    "status": "unapproved",
+    "risk": 5,
+    "visits": 219,
+    "users": 3,
+    "incidents": 9,
+    "needs_review": true,
+    "last_seen": "2026-12-06T21:00:00Z"
+  },
+  {
+    "ai_tool": "copilot.microsoft.com",
+    "name": "Copilot",
+    "vendor": "Microsoft",
+    "status": "approved",
+    "risk": 2,
+    "visits": 376,
+    "users": 4,
+    "incidents": 9,
+    "needs_review": false,
+    "last_seen": "2026-12-08T09:00:00Z"
+  }
+]

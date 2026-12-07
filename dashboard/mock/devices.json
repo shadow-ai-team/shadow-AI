@@ -1,0 +1,32 @@
+[
+  {
+    "device_id": "dev-a3b1799d",
+    "user_id": "07a0ca6e...",
+    "last_seen": "2026-12-08T09:59:00Z",
+    "status": "online"
+  },
+  {
+    "device_id": "dev-46685257",
+    "user_id": "37f8a88b...",
+    "last_seen": "2026-12-08T10:00:00Z",
+    "status": "online"
+  },
+  {
+    "device_id": "dev-392456de",
+    "user_id": "8b8148f6...",
+    "last_seen": "2026-12-08T09:58:00Z",
+    "status": "online"
+  },
+  {
+    "device_id": "dev-bc8960a9",
+    "user_id": "386ecbe0...",
+    "last_seen": "2026-12-08T09:15:00Z",
+    "status": "possibly_disabled"
+  },
+  {
+    "device_id": "dev-6c031199",
+    "user_id": "07a0ca6e...",
+    "last_seen": "2026-12-08T08:00:00Z",
+    "status": "possibly_disabled"
+  }
+]
