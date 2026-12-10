@@ -27,3 +27,40 @@ def find_tool(domain: Optional[str]) -> Optional[dict]:
         if candidate in by_domain:
             return by_domain[candidate]
     return None
+
+
+# ---------- Day 7: vendor risk score ----------
+# Simple, explainable rule (documented in docs/risk_score.md):
+#   start at 1
+#   training:   yes +2  | opt-out +1 | unknown +1 | no +0
+#   retention:  long +1 | unknown +1 | short +0      (retention_class in the catalog)
+#   status:     unapproved or not in catalog +1
+#   capped at 5
+TRAINING_POINTS = {"yes": 2, "opt-out": 1, "unknown": 1, "no": 0}
+TRAINING_REASON = {"yes": "trains on your data with no opt-out",
+                   "opt-out": "trains on your data unless switched off",
+                   "unknown": "training policy unknown"}
+RETENTION_POINTS = {"long": 1, "unknown": 1, "short": 0}
+RETENTION_REASON = {"long": "keeps data more than 30 days or until deleted",
+                    "unknown": "retention period unknown"}
+
+
+def risk_for(entry: Optional[dict]) -> tuple[int, list[str]]:
+    """Returns (score 1-5, reasons). A tool not in the catalog is treated as
+    unknown training, unknown retention and not approved -> 4."""
+    if entry is None:
+        return 4, ["not in our catalog (unknown tool)", TRAINING_REASON["unknown"],
+                   RETENTION_REASON["unknown"]]
+    score, reasons = 1, []
+    training = entry.get("trains_on_data", "unknown")
+    retention = entry.get("retention_class", "unknown")
+    score += TRAINING_POINTS.get(training, 1)
+    if training in TRAINING_REASON:
+        reasons.append(TRAINING_REASON[training])
+    score += RETENTION_POINTS.get(retention, 1)
+    if retention in RETENTION_REASON:
+        reasons.append(RETENTION_REASON[retention])
+    if entry.get("status") != "approved":
+        score += 1
+        reasons.append("not approved by the company")
+    return min(score, 5), reasons

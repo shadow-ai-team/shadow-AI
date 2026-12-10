@@ -11,6 +11,7 @@ from sqlmodel import Session, SQLModel, create_engine
 from app import models  # noqa: F401
 from app.db import get_session
 from app.main import app
+from app.ratelimit import limiter
 
 
 @pytest.fixture
@@ -18,12 +19,14 @@ def client():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False},
                            poolclass=StaticPool)
     SQLModel.metadata.create_all(engine)
+    app.state.test_engine = engine
 
     def override():
         with Session(engine) as s:
             yield s
 
     app.dependency_overrides[get_session] = override
+    limiter.reset()
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()

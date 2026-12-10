@@ -12,7 +12,8 @@ from typing import Optional
 from fastapi import Depends, FastAPI, HTTPException
 from sqlmodel import Session, select
 
-from app.catalog import find_tool
+from app import audit
+from app.catalog import find_tool, load_catalog, risk_for
 from app.db import get_session, init_db
 from app.models import Device, Event, ExtensionSeen, UsedNonce
 from app.schemas import EventIn, HeartbeatIn, RegisterIn
@@ -99,16 +100,17 @@ def post_event(body: EventIn,
     session.add(event)
 
     if body.type == "ext_inventory":
+        # The report is the full current list: replace what we knew for this device,
+        # so an extension that was uninstalled disappears.
+        for old in session.exec(select(ExtensionSeen).where(
+                ExtensionSeen.device_id == device.device_id)).all():
+            session.delete(old)
         for ext in body.extensions:
-            row = session.exec(select(ExtensionSeen).where(
-                ExtensionSeen.device_id == device.device_id,
-                ExtensionSeen.ext_id == ext.id)).first()
-            if row:
-                row.name, row.last_reported = ext.name, now
-            else:
-                session.add(ExtensionSeen(device_id=device.device_id, ext_id=ext.id,
-                                          name=ext.name, last_reported=now))
+            session.add(ExtensionSeen(device_id=device.device_id, ext_id=ext.id,
+                                      name=ext.name, last_reported=now))
 
+    session.flush()                 # gives the event its id
+    audit.append(session, event)    # Day 7: add it to the hash chain
     device.last_seen = now
     device.extension_version = body.extension_version
     session.commit()
@@ -155,12 +157,13 @@ def inventory(session: Session = Depends(get_session)) -> list[dict]:
     result = []
     for tool, r in rows.items():
         entry = find_tool(tool)
+        risk, reasons = risk_for(entry)
         result.append({
             "ai_tool": tool,
             "name": entry["name"] if entry else tool,
             "vendor": entry["vendor"] if entry else "unknown",
             "status": entry["status"] if entry else "unknown",
-            "risk": entry.get("risk") if entry else None,
+            "risk": risk, "risk_reasons": reasons,
             "visits": r["visits"], "users": len(users[tool]), "incidents": r["incidents"],
             "needs_review": r["needs_review"] or entry is None,
             "last_seen": iso(r["last_seen"]),
@@ -208,6 +211,27 @@ def devices(session: Session = Depends(get_session)) -> list[dict]:
                     "last_seen": iso(d.last_seen),
                     "status": "online" if online else "possibly_disabled"})
     return out
+
+
+@app.get("/catalog")
+def catalog() -> list[dict]:
+    """Every tool in the catalog with its risk score and the reasons for it."""
+    out = []
+    for entry in load_catalog():
+        risk, reasons = risk_for(entry)
+        out.append({"domain": entry["domain"], "name": entry["name"], "vendor": entry["vendor"],
+                    "category": entry["category"], "status": entry["status"],
+                    "trains_on_data": entry.get("trains_on_data"),
+                    "retention": entry.get("retention"),
+                    "hosting_country": entry.get("hosting_country"),
+                    "risk": risk, "risk_reasons": reasons, "source": entry.get("source")})
+    return sorted(out, key=lambda x: (-x["risk"], x["name"]))
+
+
+@app.get("/audit/verify")
+def audit_verify(session: Session = Depends(get_session)) -> dict:
+    """Recomputes the hash chain. ok=false means someone changed the history."""
+    return audit.verify(session)
 
 
 @app.get("/extensions")

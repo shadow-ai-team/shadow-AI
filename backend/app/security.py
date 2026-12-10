@@ -8,6 +8,7 @@
       X-Signature:  hex(HMAC_SHA256(device_key, sent_at + "\\n" + raw_body))
   We reject (401) a wrong signature, an unknown device, or a send time more than
   300 s from server time. Replays inside that window are caught by the nonce (409).
+  More than RATE_LIMIT_PER_MIN requests per device per minute get 429 (Day 6).
 """
 import hashlib
 import hmac
@@ -22,6 +23,7 @@ from sqlmodel import Session
 
 from app.db import get_session
 from app.models import Device
+from app.ratelimit import limiter
 
 load_dotenv()
 
@@ -74,6 +76,8 @@ async def verified_device(request: Request,
     device = session.get(Device, x_device_id)
     if device is None:
         raise HTTPException(401, "unknown device")
+    if not limiter.allow(device.device_id):
+        raise HTTPException(429, "too many requests from this device (rate limit)")
     try:
         sent_at = parse_time(x_sent_at)
     except ValueError:

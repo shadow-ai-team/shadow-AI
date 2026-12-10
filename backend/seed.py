@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlmodel import Session, SQLModel
 
+from app import audit
 from app.catalog import find_tool, load_catalog
 from app.db import engine, init_db
 from app.models import Device, Event, ExtensionSeen
@@ -65,8 +66,11 @@ def main():
 
         def add(dev, **kw):
             ts = NOW - timedelta(days=random.randint(0, 13), minutes=random.randint(0, 1439))
-            s.add(Event(device_id=dev.device_id, user_id=dev.user_id, timestamp=ts,
-                        received_at=ts, extension_version="0.3.0", **kw))
+            event = Event(device_id=dev.device_id, user_id=dev.user_id, timestamp=ts,
+                          received_at=ts, extension_version="0.3.0", **kw)
+            s.add(event)
+            s.flush()
+            audit.append(s, event)   # keep the hash chain complete
 
         for _ in range(110):
             dev = random.choice(devices)
