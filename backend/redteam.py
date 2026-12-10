@@ -1,0 +1,87 @@
+"""Red-team the RUNNING backend (Day 8). Each attack should be rejected.
+
+Usage (backend running on localhost:8000):
+    python redteam.py
+Writes the results table to ../docs/redteam_backend.md
+"""
+import json
+import secrets
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import httpx
+
+from app.security import sign
+
+BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000"
+
+
+def iso(dt):
+    return dt.replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def now(offset=0):
+    return iso(datetime.now(timezone.utc) + timedelta(seconds=offset))
+
+
+def event(**extra):
+    body = {"type": "incident", "ai_tool": "chatgpt.com", "tool_status": "approved",
+            "categories": ["PAN"], "sensitivity_score": 0.7, "action": "blocked",
+            "timestamp": now(), "nonce": secrets.token_hex(16)}
+    body.update(extra)
+    return body
+
+
+def post(c, dev, body, *, key=None, sent_at=None, raw_override=None, path="/events"):
+    raw = json.dumps(body, separators=(",", ":"))
+    sent_at = sent_at or now()
+    sig = sign(key or dev["device_key"], sent_at, raw.encode())
+    return c.post(path, content=raw_override or raw, headers={
+        "Content-Type": "application/json", "X-Device-Id": dev["device_id"],
+        "X-Sent-At": sent_at, "X-Signature": sig}).status_code
+
+
+def main():
+    results = []
+
+    def check(name, got, expected):
+        ok = got == expected
+        results.append((name, expected, got, "PASS" if ok else "FAIL"))
+
+    with httpx.Client(base_url=BASE, timeout=10) as c:
+        dev = c.post("/register", json={"email": "redteam@company.test"}).json()
+        check("Genuine signed event (control)", post(c, dev, event()), 200)
+
+        body = event()
+        raw = json.dumps(body, separators=(",", ":"))
+        check("Tamper: change 'blocked' to 'allowed' after signing",
+              post(c, dev, body, raw_override=raw.replace("blocked", "allowed")), 401)
+        check("Forge: sign with a guessed key", post(c, dev, event(), key="ab" * 32), 401)
+        check("Spoof: unknown device id",
+              post(c, {"device_id": "dev-00000000", "device_key": dev["device_key"]}, event()), 401)
+        check("No signature headers", c.post("/events", json=event()).status_code, 401)
+        check("Old message (sent 10 minutes ago)", post(c, dev, event(), sent_at=now(-600)), 401)
+        replay = event()
+        post(c, dev, replay)
+        check("Replay the same message", post(c, dev, replay), 409)
+        check("Inject unknown category", post(c, dev, event(categories=["DROP TABLE"])), 422)
+        check("Invent an event from next year", post(c, dev, event(timestamp=now(3600 * 24 * 365))), 422)
+        codes = [post(c, dev, event()) for _ in range(70)]
+        check("Flood: 70 events in a burst (last one)", codes[-1], 429)
+        check("Audit chain still intact after attacks", c.get("/audit/verify").json().get("ok"), True)
+
+    lines = ["# Backend red-team results", "",
+             f"Run: {now()} against {BASE}", "",
+             "| Attack | Expected | Got | Result |", "| --- | --- | --- | --- |"]
+    lines += [f"| {n} | {e} | {g} | {r} |" for n, e, g, r in results]
+    passed = sum(r == "PASS" for *_, r in results)
+    lines += ["", f"**{passed}/{len(results)} attacks handled as expected.**", ""]
+    out = Path(__file__).resolve().parents[1] / "docs" / "redteam_backend.md"
+    out.write_text("\n".join(lines), encoding="utf-8")
+    print("\n".join(lines))
+    sys.exit(0 if passed == len(results) else 1)
+
+
+if __name__ == "__main__":
+    main()

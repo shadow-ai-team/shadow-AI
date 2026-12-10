@@ -5,8 +5,9 @@
 // Day 2: discovery (visits, unknown AI tools) + answers "tool_status"
 // Day 4: device registration + signed requests (api.ts, crypto.ts)
 // Day 5: relays "incident" messages, offline queue, 1-minute heartbeat
+// Day 6: reports AI browser extensions installed on this laptop (once a day)
 import { flushQueue, getDevice, register, sendEvent, sendHeartbeat } from "./api";
-import { findTool, isTrackable, looksLikeAiTool, toolStatus } from "./catalog";
+import { aiExtensions, findTool, isTrackable, looksLikeAiTool, toolStatus } from "./catalog";
 import { isoNow } from "./crypto";
 
 const VISIT_EVENT_GAP_MS = 60 * 60 * 1000;   // at most one "visit" event per domain per hour
@@ -16,16 +17,29 @@ async function approvedOverride(): Promise<string[] | undefined> {
   return approved_tools as string[] | undefined;
 }
 
+// ---------- Day 6: AI browser extension inventory ----------
+async function reportAiExtensions(): Promise<void> {
+  if (!(await getDevice())) return;
+  const all = await chrome.management.getAll();
+  const found = aiExtensions(all as any, chrome.runtime.id);
+  await sendEvent({ type: "ext_inventory", extensions: found, timestamp: isoNow() });
+}
+
 // ---------- Install: open the registration page ----------
 chrome.runtime.onInstalled.addListener(async (details) => {
   chrome.alarms.create("heartbeat", { periodInMinutes: 1 });
+  chrome.alarms.create("ext_inventory", { periodInMinutes: 24 * 60 });
   if (details.reason === "install" && !(await getDevice())) {
     chrome.tabs.create({ url: chrome.runtime.getURL("register.html") });
   }
 });
 chrome.runtime.onStartup.addListener(() => {
   chrome.alarms.create("heartbeat", { periodInMinutes: 1 });
+  chrome.alarms.create("ext_inventory", { periodInMinutes: 24 * 60 });
 });
+// When the user installs or removes another extension, report the new list.
+chrome.management.onInstalled.addListener(() => void reportAiExtensions());
+chrome.management.onUninstalled.addListener(() => void reportAiExtensions());
 
 // ---------- Day 2: discovery ----------
 chrome.tabs.onUpdated.addListener(async (_tabId, change, tab) => {
@@ -83,6 +97,7 @@ chrome.runtime.onMessage.addListener((msg: Message, _sender, sendResponse) => {
       case "register": {
         const device = await register(msg.email, msg.enroll_code);
         await sendHeartbeat();
+        await reportAiExtensions();
         return { ok: true, device_id: device.device_id };
       }
       case "device_info": {
@@ -100,6 +115,7 @@ chrome.runtime.onMessage.addListener((msg: Message, _sender, sendResponse) => {
 
 // ---------- Day 5: heartbeat + retry queue every minute ----------
 chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (alarm.name === "ext_inventory") return reportAiExtensions();
   if (alarm.name !== "heartbeat") return;
   if (!(await getDevice())) return;
   const status = await sendHeartbeat();

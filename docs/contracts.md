@@ -87,6 +87,7 @@ Severity order: allow < warn < redact < block. Final action = the most severe.
   "status": "approved",             // approved | unapproved
   "trains_on_data": "opt-out",      // yes | no | opt-out | unknown
   "retention": "30 days",           // free text, "unknown" if not found
+  "retention_class": "long",        // short (<=30 days) | long | unknown  (used by the risk score)
   "risk": 3                         // 1 (low) .. 5 (high), computed by Jhanavi
 }
 ```
@@ -155,8 +156,12 @@ GET  /stats      -> {total_incidents, by_action:{...}, by_category:{...},
                       by_day:[{day, incidents}], top_tools:[{ai_tool, incidents}]}
 GET  /devices    -> [{device_id, user_id, last_seen, status}]
                       status = online | possibly_disabled (silent > 3 min)
-GET  /extensions -> [{name, id, devices}]
-GET  /audit/verify -> {ok: true, entries: 412}  or  {ok: false, broken_at: 57}
+GET  /extensions -> [{name, id, devices}]   (each ext_inventory report REPLACES that device's list)
+GET  /catalog    -> [{domain, name, vendor, category, status, trains_on_data, retention,
+                      hosting_country, risk, risk_reasons, source}]  riskiest first
+     /inventory rows also carry risk (1-5) and risk_reasons
+GET  /audit/verify -> {ok: true, entries: 412}  or  {ok: false, broken_at: 57, reason: "..."}
+Rate limit: more than 60 requests per device per minute -> 429 (RATE_LIMIT_PER_MIN in .env)
 GET  /health     -> {ok: true}
 Base URL for local work: http://localhost:8000
 ```
@@ -195,3 +200,5 @@ Scan CLI (Sweethe builds, Manishka uses):
 | 2026-12-07 | C7: signature now covers X-Sent-At + body, so queued (offline) events can be resent later with a fresh nonce. Only Jhanavi's code signs, so no change for A or C. | Jhanavi (owner of both ends) |
 | 2026-12-07 | C8: optional enroll_code on /register. | Jhanavi |
 | 2026-12-07 | C6 also accepts kind "register" and "device_info" (from the registration page only). | Jhanavi |
+| 2026-12-07 | C5: optional fields source, notes, checked added for researched tools. | Jhanavi |
+| 2026-12-10 | C5: retention_class added. C8: /catalog, risk + risk_reasons on /inventory, 429 rate limit, ext_inventory replaces the device's list, audit reason text. | Jhanavi |

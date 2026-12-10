@@ -62,3 +62,26 @@ describe("signing", () => {
     expect(isoNow(new Date("2026-12-08T10:15:00.123Z"))).toBe("2026-12-08T10:15:00Z");
   });
 });
+
+import { aiExtensions } from "../src/background/catalog";
+
+describe("AI browser extension inventory (Day 6)", () => {
+  const installed = [
+    { id: "self", name: "Shadow AI Guard", description: "AI guard", enabled: true },
+    { id: "a", name: "ChatGPT Sidebar", description: "", enabled: true },
+    { id: "b", name: "Writer", description: "Write faster with AI", enabled: true },
+    { id: "c", name: "uBlock Origin", description: "An efficient blocker", enabled: true },
+    { id: "d", name: "Copilot Helper", description: "", enabled: false },
+    { id: "e", name: "Gemini Theme", description: "", enabled: true, type: "theme" },
+    { id: "f", name: "Thai Recipes", description: "Cook Thai food", enabled: true },
+  ];
+  it("keeps only enabled AI extensions, not ourselves, themes or look-alike words", () => {
+    expect(aiExtensions(installed, "self")).toEqual([
+      { id: "a", name: "ChatGPT Sidebar" },
+      { id: "b", name: "Writer" },
+    ]);
+  });
+  it("reports only id and name", () => {
+    expect(Object.keys(aiExtensions(installed, "self")[0])).toEqual(["id", "name"]);
+  });
+});

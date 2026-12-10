@@ -59,3 +59,25 @@ export function isTrackable(url: string | undefined): url is string {
     return false;
   }
 }
+
+// ---------- Day 6: AI browser extensions ----------
+// Words that suggest an installed extension is an AI tool (name or description).
+const AI_EXTENSION_WORDS = ["ai", "gpt", "chatgpt", "llm", "copilot", "claude", "gemini",
+  "openai", "assistant", "chatbot", "genai"];
+
+export type InstalledExtension = {
+  id: string; name: string; description?: string; enabled: boolean; type?: string;
+};
+
+/** Keeps enabled extensions (not apps or themes) whose name or description mentions AI.
+ *  Our own extension is skipped. Only id and name are reported, nothing else. */
+export function aiExtensions(all: InstalledExtension[], selfId: string): { id: string; name: string }[] {
+  return all
+    .filter((e) => e.enabled && (e.type ?? "extension") === "extension" && e.id !== selfId)
+    .filter((e) => {
+      const words = `${e.name} ${e.description ?? ""}`.toLowerCase().split(/[^a-z0-9]+/);
+      return AI_EXTENSION_WORDS.some((w) => words.includes(w));
+    })
+    .map((e) => ({ id: e.id, name: e.name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}

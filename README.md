@@ -22,3 +22,18 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload     # then open http://localhost:8000/health
 pytest                            # run the tests
 ```
+
+## Run everything with Docker (backend + dashboard)
+
+```powershell
+copy backend\.env.example backend\.env    # then set SERVER_PEPPER
+docker compose up --build
+```
+- Backend: http://localhost:8000/docs
+- Dashboard: http://localhost:8501
+- Both are bound to 127.0.0.1, so only this laptop can reach them.
+
+## Security checks
+- Threat model: [docs/threat_model.md](docs/threat_model.md)
+- Red-team the running backend: `cd backend` then `python redteam.py` (writes docs/redteam_backend.md)
+- Verify the audit log: http://localhost:8000/audit/verify

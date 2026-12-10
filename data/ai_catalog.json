@@ -8,6 +8,7 @@
     "status": "approved",
     "trains_on_data": "opt-out",
     "retention": "Kept until you delete; deleted and temporary chats removed within 30 days",
+    "retention_class": "long",
     "risk": null,
     "source": "https://help.openai.com/en/articles/7730893-data-controls-faq",
     "notes": "'Improve the model for everyone' is on for personal accounts; Business/Enterprise not used for training by default.",
@@ -22,6 +23,7 @@
     "status": "approved",
     "trains_on_data": "opt-out",
     "retention": "18 months by default (3/36 months or never); 72 hours if Keep Activity off; human-reviewed chats up to 3 years",
+    "retention_class": "long",
     "risk": null,
     "source": "https://support.google.com/gemini/answer/13594961",
     "notes": "Keep Activity is on by default for adults; reviewed chats survive deletion.",
@@ -36,6 +38,7 @@
     "status": "approved",
     "trains_on_data": "opt-out",
     "retention": "5 years if training is allowed; 30 days if not",
+    "retention_class": "long",
     "risk": null,
     "source": "https://www.anthropic.com/news/updates-to-our-consumer-terms",
     "notes": "Consumer plans (Free/Pro/Max) asked to choose since Sept 2025; toggle shown on by default. Work/API plans excluded.",
@@ -50,6 +53,7 @@
     "status": "approved",
     "trains_on_data": "opt-out",
     "retention": "Conversations and uploaded files kept 18 months by default",
+    "retention_class": "long",
     "risk": null,
     "source": "https://support.microsoft.com/en-us/microsoft-copilot/microsoft-copilot-privacy-controls",
     "notes": "Not trained on consumer data from UK/EEA at time of check.",
@@ -64,6 +68,7 @@
     "status": "approved",
     "trains_on_data": "no",
     "retention": "Sources and notes kept until you delete them",
+    "retention_class": "long",
     "risk": null,
     "source": "https://support.google.com/notebooklm/answer/16164461",
     "notes": "Not used for training unless you send feedback.",
@@ -78,6 +83,7 @@
     "status": "unapproved",
     "trains_on_data": "opt-out",
     "retention": "Stored until you delete or request deletion",
+    "retention_class": "long",
     "risk": null,
     "source": "https://www.perplexity.ai/help-center/en/articles/11564572-data-collection-at-perplexity",
     "notes": "'AI data retention' toggle on by default for Free/Pro/Max; Enterprise never used for training.",
@@ -92,6 +98,7 @@
     "status": "unapproved",
     "trains_on_data": "opt-out",
     "retention": "'As long as necessary' (no fixed period)",
+    "retention_class": "unknown",
     "risk": null,
     "source": "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html",
     "notes": "Data stored on servers in the People's Republic of China. Training opt-out is named in its Terms (verify in app).",
@@ -106,6 +113,7 @@
     "status": "unapproved",
     "trains_on_data": "opt-out",
     "retention": "Until you delete it",
+    "retention_class": "long",
     "risk": null,
     "source": "https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training",
     "notes": "Free/Pro/Student trained by default; Team/Enterprise not. EU hosting by default. Le Chat renamed Vibe in 2026.",
@@ -120,6 +128,7 @@
     "status": "unapproved",
     "trains_on_data": "opt-out",
     "retention": "Until you delete; deleted and Private Chats removed within 30 days",
+    "retention_class": "long",
     "risk": null,
     "source": "https://x.ai/legal/faq",
     "notes": "Feedback you submit may still be used for training after opting out.",
@@ -134,6 +143,7 @@
     "status": "unapproved",
     "trains_on_data": "yes",
     "retention": "Not stated",
+    "retention_class": "unknown",
     "risk": null,
     "source": "https://www.axios.com/2024/11/05/meta-ai-user-data-information",
     "notes": "No opt-out except in EU/UK and a few other regions; chats also used for ad targeting.",
@@ -148,6 +158,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "Not stated",
+    "retention_class": "unknown",
     "risk": null,
     "source": "https://poe.com/pages/privacy-center",
     "notes": "Chats are shared with the AI model providers behind each bot; some third-party bot developers may train on them.",
@@ -162,6 +173,7 @@
     "status": "unapproved",
     "trains_on_data": "yes",
     "retention": "Not stated",
+    "retention_class": "unknown",
     "risk": null,
     "source": "https://conductatlas.com/platform/characterai/characterai-privacy-policy/",
     "notes": "Policy lists chats as collected and used for training; no general opt-out stated.",
@@ -176,6 +188,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -187,6 +200,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -198,6 +212,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -209,6 +224,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -220,6 +236,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -231,6 +248,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -242,6 +260,7 @@
     "status": "unapproved",
     "trains_on_data": "yes",
     "retention": "Not stated",
+    "retention_class": "unknown",
     "risk": null,
     "source": "https://chat.qwen.ai/legal-agreement/privacy-policy",
     "notes": "Uses 'de-identified user content' to improve its AI models; no opt-out found. Alibaba product.",
@@ -256,6 +275,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -267,6 +287,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -278,6 +299,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -289,6 +311,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -300,6 +323,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -311,6 +335,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -322,6 +347,7 @@
     "status": "unapproved",
     "trains_on_data": "opt-out",
     "retention": "Zero retention with Privacy Mode on; stored and usable for training if off",
+    "retention_class": "unknown",
     "risk": null,
     "source": "https://cursor.com/data-use",
     "notes": "Privacy Mode is a choice for Free/Pro; on by default for teams.",
@@ -336,6 +362,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -347,6 +374,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -358,6 +386,7 @@
     "status": "unapproved",
     "trains_on_data": "yes",
     "retention": "Not stated",
+    "retention_class": "unknown",
     "risk": null,
     "source": "https://docs.replit.com/legal-and-security-info/model-improvement",
     "notes": "Opt-out only on Pro; Free plan content can be used to improve models; Enterprise not trained on.",
@@ -372,6 +401,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -383,6 +413,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -394,6 +425,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -405,6 +437,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -416,6 +449,7 @@
     "status": "unapproved",
     "trains_on_data": "yes",
     "retention": "Not stated",
+    "retention_class": "unknown",
     "risk": null,
     "source": "https://conductatlas.com/platform/midjourney/midjourney-privacy-policy/ai-model-training-use-of-prompts-and-images/",
     "notes": "No opt-out; prompts and images public unless Stealth Mode (Pro/Mega plans only).",
@@ -430,6 +464,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -441,6 +476,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -452,6 +488,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -463,6 +500,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -474,6 +512,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -485,6 +524,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -496,6 +536,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -507,6 +548,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -518,6 +560,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -529,6 +572,7 @@
     "status": "unapproved",
     "trains_on_data": "opt-out",
     "retention": "Text inputs stored by default (can opt out of storage)",
+    "retention_class": "long",
     "risk": null,
     "source": "https://help.quillbot.com/hc/en-us/articles/35449639832983-About-the-November-8-2025-Privacy-Policy-Update",
     "notes": "Separate opt-outs for storing inputs and for training; Team Plan never trained on.",
@@ -543,6 +587,7 @@
     "status": "unapproved",
     "trains_on_data": "opt-out",
     "retention": "Not stated",
+    "retention_class": "unknown",
     "risk": null,
     "source": "https://support.grammarly.com/hc/en-us/articles/25555503115277",
     "notes": "'Product Improvement and Training' is on by default for individual accounts.",
@@ -557,6 +602,7 @@
     "status": "unapproved",
     "trains_on_data": "yes",
     "retention": "Free version: texts kept for a limited period for training; Pro: deleted after translation",
+    "retention_class": "unknown",
     "risk": null,
     "source": "https://deepl.com/en/terms-of-use",
     "notes": "Free Translator/Write may train on your texts with no opt-out; Pro never stores texts. Company in Germany.",
@@ -571,6 +617,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -582,6 +629,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -593,6 +641,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -604,6 +653,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -615,6 +665,7 @@
     "status": "unapproved",
     "trains_on_data": "yes",
     "retention": "Not stated",
+    "retention_class": "unknown",
     "risk": null,
     "source": "https://fellow.app/blog/security/is-otter-a-secure-ai-note-taker",
     "notes": "Trains on 'de-identified' recordings and transcripts; subject of a 2025-26 class action over meeting recordings.",
@@ -629,6 +680,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -640,6 +692,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   },
   {
@@ -651,6 +704,7 @@
     "status": "unapproved",
     "trains_on_data": "unknown",
     "retention": "unknown",
+    "retention_class": "unknown",
     "risk": null
   }
 ]
