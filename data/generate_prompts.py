@@ -162,7 +162,13 @@ def gen_passport() -> str:
 
 
 def gen_bank_account() -> str:
-    return rand_digits(rng.randint(11, 16))
+    n = rand_digits(rng.randint(11, 16))
+    # A 13-19 digit number that passes Luhn is indistinguishable from a card number,
+    # so a scanner is RIGHT to call it CREDIT_CARD. Nudge the last digit (no extra
+    # random draws, so every other row of the test set stays exactly the same).
+    if 13 <= len(n) <= 19 and luhn_valid(n):
+        n = n[:-1] + str((int(n[-1]) + 1) % 10)
+    return n
 
 
 def gen_email() -> str:
