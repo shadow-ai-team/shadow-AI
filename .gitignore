@@ -3,3 +3,4 @@ __pycache__/
 data/synthetic_prompts.csv
 data/predictions*.jsonl
 node_modules/
+data/_gitleaks_tmp/
