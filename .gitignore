@@ -9,6 +9,7 @@ __pycache__/
 .env
 *.db
 data/predictions.jsonl
+data/synthetic_prompts.csv
 # editor / OS
 .vscode/
 .DS_Store
