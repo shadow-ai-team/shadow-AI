@@ -23,6 +23,15 @@ await esbuild.build({
   outfile: "dist/background.js",
 });
 
+// Options page
+await esbuild.build({
+  entryPoints: ["src/options/index.ts"],
+  bundle: true,
+  format: "iife",
+  target: "chrome120",
+  outfile: "dist/options.js",
+});
+
 // Copy the non-code files
 cpSync("manifest.json", "dist/manifest.json");
 cpSync("config", "dist/config", { recursive: true });

@@ -1,7 +1,7 @@
 import sites from "../../config/sites.json";
-import policyFile from "../../config/policy.json";
 import { scan } from "../detectors/index";
-import { decide, redactsCategory, type Policy, type ToolStatus } from "../policy/index";
+import { decide, redactsCategory, type ToolStatus } from "../policy/index";
+import { loadPolicy } from "../policy/storage";
 import { showModal } from "./modal";
 import { redactText } from "./redact";
 
@@ -10,7 +10,6 @@ type IncidentAction = "allowed" | "warned" | "redacted" | "blocked" | "overridde
 
 const config = (sites as Record<string, SiteConfig>)[location.hostname];
 // Day 6: read the policy from chrome.storage first, falling back to this file
-const policy = policyFile as unknown as Policy;
 
 if (!config) {
   console.log("[Shadow AI] No selectors for", location.hostname);
@@ -123,6 +122,7 @@ function start(cfg: SiteConfig) {
 
       // 2. Decide
       const toolStatus = await getToolStatus(location.hostname);
+      const policy = await loadPolicy(); // latest saved rules, every send
       const action = decide(result, toolStatus, policy);
       console.log("[Shadow AI] Tool status:", toolStatus, "Action:", action);
 
@@ -165,6 +165,9 @@ function start(cfg: SiteConfig) {
       // 4c. Edit or Cancel: nothing is sent
       if (choice === "edit") input.focus();
       reportIncident(result.categories, result.score, action === "warn" ? "warned" : "blocked");
+    } catch (err) {
+      // Something went wrong: log it clearly and do NOT send (fail safe)
+      console.error("[Shadow AI] Error while checking the prompt, NOT sending:", err);
     } finally {
       busy = false;
     }
