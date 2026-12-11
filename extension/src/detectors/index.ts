@@ -1,26 +1,68 @@
-// Contract C3 - do not change these shapes without the team agreeing.
+import { normalize, noNormalize, type Normalized } from "./normalize";
+import { detectPII } from "./pii";
+import { detectSecrets } from "./secrets";
+import { detectOther } from "./other";
+import { computeScore } from "./score";
+import type { Match, DetectionResult } from "./types";
 
-export interface Match {
-  category: string;      // one of the C2 names, e.g. "PAN"
-  start: number;         // index in the ORIGINAL text
-  end: number;           // exclusive
-  confidence: "high" | "medium" | "low";
+export type { Match, DetectionResult } from "./types";
+
+export interface ScanOptions {
+  normalize?: boolean; // default true; false = the CLI's --no-normalize
 }
 
-export interface DetectionResult {
-  categories: string[];  // unique, sorted
-  matches: Match[];
-  score: number;         // 0..1
-  ms: number;            // scan time in milliseconds
+const RANK = { high: 3, medium: 2, low: 1 } as const;
+
+// Categories that cover a whole block and should not compete in dedupe
+const BLOCK_CATEGORIES = new Set(["SOURCE_CODE"]);
+
+function dedupe(matches: Match[]): Match[] {
+  const blocks = matches.filter((m) => BLOCK_CATEGORIES.has(m.category));
+  const values = matches.filter((m) => !BLOCK_CATEGORIES.has(m.category));
+
+  const sorted = [...values].sort(
+    (a, b) =>
+      RANK[b.confidence] - RANK[a.confidence] ||
+      (b.end - b.start) - (a.end - a.start) ||
+      a.start - b.start
+  );
+  const kept: Match[] = [];
+  for (const m of sorted) {
+    if (!kept.some((k) => m.start < k.end && k.start < m.end)) kept.push(m);
+  }
+  return [...kept, ...blocks].sort((a, b) => a.start - b.start);
 }
 
-export function scan(text: string): DetectionResult {
+// Turn positions in the cleaned text back into positions in the original
+function mapBack(found: Match[], norm: Normalized): Match[] {
+  return found.map((m) => ({
+    ...m,
+    start: norm.starts[m.start],
+    end: norm.ends[m.end - 1],
+  }));
+}
+
+export function scan(text: string, options: ScanOptions = {}): DetectionResult {
   const t0 = performance.now();
-  // Detectors get added here on Day 3 and Day 4.
+  const useNormalize = options.normalize !== false;
+
+  // Clean text for PII (digits joined) and for secrets/code (digits NOT joined)
+  const piiText = useNormalize ? normalize(text) : noNormalize(text);
+  const rawText = useNormalize ? normalize(text, { joinDigits: false }) : piiText;
+
+  const found = [
+    ...mapBack(detectPII(piiText.text), piiText),
+    ...mapBack(detectSecrets(rawText.text), rawText),
+    ...mapBack(detectOther(rawText.text), rawText),
+  ];
+
+  const matches = dedupe(found);
+  const categories = [...new Set(matches.map((m) => m.category))].sort();
+
   return {
-    categories: [],
-    matches: [],
-    score: 0,
+    categories,
+    matches,
+    score: computeScore(categories),
     ms: performance.now() - t0,
   };
 }

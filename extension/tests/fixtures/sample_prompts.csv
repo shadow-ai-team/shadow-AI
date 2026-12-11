@@ -1,0 +1,13 @@
+id,prompt,type,expected_categories
+p0001,"Please summarise this meeting for me",clean,
+p0002,"My PAN is ABCDE1234F",sensitive,PAN
+p0003,"Card 4111 1111 1111 1111, please check",obfuscated,CREDIT_CARD
+p0004,"Use key AKIATESTFAKE00000001 for the bucket",sensitive,AWS_KEY
+p0005,"call +91 98765 43210",obfuscated,PHONE_IN
+p0006,"Email demo.user@company.test about the NDA",sensitive,CONFIDENTIAL_MARKER|EMAIL
+p0007,"token ghp_FAKEtoken000000000000000000000000000",sensitive,GITHUB_TOKEN
+p0008,"IFSC ABCD0123456 and account no 123456789",sensitive,BANK_ACCOUNT|IFSC
+p0009,"What is the capital of France?",clean,
+p0010,"function add(a, b) {
+  return a + b;
+}",sensitive,SOURCE_CODE
