@@ -1,0 +1,10 @@
+{"id":"p0001","categories":[],"score":0,"ms":1.77}
+{"id":"p0002","categories":["PAN"],"score":0.7,"ms":0.51}
+{"id":"p0003","categories":["CREDIT_CARD"],"score":0.7,"ms":0.31}
+{"id":"p0004","categories":["AWS_KEY"],"score":0.9,"ms":0.23}
+{"id":"p0005","categories":["PHONE_IN"],"score":0.3,"ms":0.17}
+{"id":"p0006","categories":["CONFIDENTIAL_MARKER","EMAIL"],"score":0.65,"ms":0.18}
+{"id":"p0007","categories":["GITHUB_TOKEN"],"score":0.9,"ms":0.18}
+{"id":"p0008","categories":["BANK_ACCOUNT","IFSC"],"score":0.79,"ms":1}
+{"id":"p0009","categories":[],"score":0,"ms":0.16}
+{"id":"p0010","categories":["SOURCE_CODE"],"score":0.5,"ms":0.18}
