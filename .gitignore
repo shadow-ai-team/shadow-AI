@@ -1,6 +1,20 @@
+# dependencies and builds
+node_modules/
+dist/
 .venv/
 __pycache__/
-data/synthetic_prompts.csv
+*.pyc
+.pytest_cache/
+
+# secrets and local data
+.env
+*.db
 data/predictions*.jsonl
-node_modules/
+data/synthetic_prompts.csv
 data/_gitleaks_tmp/
+data/_gitleaks_report.json
+
+# editor / OS
+.vscode/
+.DS_Store
+Thumbs.db
