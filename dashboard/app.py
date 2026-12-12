@@ -11,6 +11,7 @@ decides where it reads from:
 By design the dashboard never shows prompt text: the backend never receives it.
 """
 import json
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -24,7 +25,10 @@ from helpers import (
 )
 
 MOCK_DIR = Path(__file__).resolve().parent / "mock"
-DEFAULT_API = "http://localhost:8000"
+# In Docker, docker-compose sets API_BASE=http://backend:8000. Then the dashboard
+# starts in live mode; on a laptop (no API_BASE) it starts on mock data.
+DEFAULT_API = os.getenv("API_BASE", "http://localhost:8000")
+START_WITH_MOCK = "API_BASE" not in os.environ
 
 st.set_page_config(page_title="Shadow AI Dashboard", layout="wide")
 
@@ -203,7 +207,7 @@ PAGES = {
 }
 
 st.sidebar.title("Shadow AI")
-st.sidebar.checkbox("Use mock data", value=True, key="use_mock",
+st.sidebar.checkbox("Use mock data", value=START_WITH_MOCK, key="use_mock",
                     help="Tick for offline work. Untick to read Jhanavi's live API.")
 if not st.session_state["use_mock"]:
     st.sidebar.text_input("API address", value=DEFAULT_API, key="api_base")
