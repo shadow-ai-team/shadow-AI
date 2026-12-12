@@ -85,27 +85,42 @@ function start(cfg: SiteConfig) {
   // MEMORY ONLY: never put this in chrome.storage, never send it anywhere.
   const vault = new Map<string, string>();
 
-  // ---------- Helpers ----------
+  // ---------- Finding things on the page ----------
 
-  function findInput(): HTMLElement | null {
-    return document.querySelector<HTMLElement>(cfg.input);
+  function isVisible(el: Element): boolean {
+    return el.getClientRects().length > 0;
   }
 
-  function findSendButton(): HTMLElement | null {
-    const byConfig = document.querySelector<HTMLElement>(cfg.sendButton);
-    if (byConfig) return byConfig;
-    // Backup: the submit button in the same form as the prompt box
-    return findInput()?.closest("form")?.querySelector<HTMLElement>("button[type='submit']") ?? null;
+  // The prompt box the user can actually see (pages can have hidden copies)
+  function findInput(): HTMLElement | null {
+    const all = [...document.querySelectorAll<HTMLElement>(cfg.input)];
+    return all.find(isVisible) ?? all[0] ?? null;
+  }
+
+  // The prompt box that belongs to this element (same form), else the visible one
+  function inputFor(el: Element | null): HTMLElement | null {
+    const inForm = el?.closest("form")?.querySelector<HTMLElement>(cfg.input);
+    return inForm ?? findInput();
+  }
+
+  // The send button that belongs to this prompt box (same form), else any
+  function sendButtonFor(input: HTMLElement | null): HTMLElement | null {
+    const form = input?.closest("form");
+    return (
+      form?.querySelector<HTMLElement>(cfg.sendButton) ??
+      form?.querySelector<HTMLElement>("button[type='submit']") ??
+      [...document.querySelectorAll<HTMLElement>(cfg.sendButton)].find(isVisible) ??
+      null
+    );
   }
 
   // Is this element (or something it is inside) the send button?
   function isSendButton(el: Element | null): boolean {
     if (!el) return false;
     if (el.closest(cfg.sendButton)) return true;
-    // Backup: a submit button in the same form as the prompt box
-    const button = el.closest("button[type='submit']");
-    const form = findInput()?.closest("form");
-    return !!button && !!form && form.contains(button);
+    // Backup: a submit button whose form contains a prompt box
+    const button = el.closest<HTMLButtonElement>("button[type='submit']");
+    return !!button?.form?.querySelector(cfg.input);
   }
 
   function readText(el: HTMLElement): string {
@@ -113,9 +128,9 @@ function start(cfg: SiteConfig) {
     return el.innerText;
   }
 
-  // The prompt box, but only if it has text in it
-  function inputWithText(): HTMLElement | null {
-    const input = findInput();
+  // The prompt box for this element, but only if it has text in it
+  function inputWithTextFor(el: Element | null): HTMLElement | null {
+    const input = inputFor(el);
     if (!input || readText(input).trim() === "") return null;
     return input;
   }
@@ -139,8 +154,8 @@ function start(cfg: SiteConfig) {
     }
   }
 
-  function resumeSend() {
-    const button = findSendButton();
+  function resumeSend(input: HTMLElement) {
+    const button = sendButtonFor(input);
     if (!button) {
       console.warn("[Shadow AI] Send button not found - check sendButton in sites.json");
       return;
@@ -170,7 +185,7 @@ function start(cfg: SiteConfig) {
 
       // Clean prompt: send it, report nothing
       if (result.categories.length === 0) {
-        resumeSend();
+        resumeSend(input);
         return;
       }
 
@@ -181,7 +196,7 @@ function start(cfg: SiteConfig) {
       console.log("[Shadow AI] Tool status:", toolStatus, "Action:", action);
 
       if (action === "allow") {
-        resumeSend();
+        resumeSend(input);
         reportIncident(result.categories, result.score, "allowed");
         return;
       }
@@ -191,14 +206,14 @@ function start(cfg: SiteConfig) {
 
       // 4a. Override: send as written, report only the reason code
       if (choice === "override" && reason) {
-        resumeSend();
+        resumeSend(input);
         reportIncident(result.categories, result.score, "overridden", reason);
         return;
       }
 
       // 4b. Send as written (only offered for "warn")
       if (choice === "send") {
-        resumeSend();
+        resumeSend(input);
         reportIncident(result.categories, result.score, "warned");
         return;
       }
@@ -215,8 +230,8 @@ function start(cfg: SiteConfig) {
         await wait(150); // give the site's editor a moment to notice the new text
 
         // Safety check: never send if the sensitive data is somehow still there
-        const now = readText(findInput() ?? input);
-        const leftover = scan(now).categories.filter((c) => redactsCategory(c, toolStatus, policy));
+        const box = input.isConnected ? input : findInput() ?? input;
+        const leftover = scan(readText(box)).categories.filter((c) => redactsCategory(c, toolStatus, policy));
         if (leftover.length > 0) {
           console.warn("[Shadow AI] Redaction did not apply, NOT sending. Still found:", leftover);
           reportIncident(result.categories, result.score, "blocked");
@@ -226,7 +241,7 @@ function start(cfg: SiteConfig) {
         // Remember the real values so the answer can show them (memory only)
         for (const [label, value] of redacted.placeholders) vault.set(label, value);
 
-        resumeSend();
+        resumeSend(box);
         reportIncident(result.categories, result.score, "redacted");
         return;
       }
@@ -274,8 +289,9 @@ function start(cfg: SiteConfig) {
       type,
       (e) => {
         if (bypass) return;
-        if (!isSendButton(e.target as Element | null)) return;
-        if (!inputWithText()) return; // empty box: let the site do its normal thing
+        const target = e.target as Element | null;
+        if (!isSendButton(target)) return;
+        if (!inputWithTextFor(target)) return; // empty box: let the site do its normal thing
         block(e);
       },
       true
@@ -286,9 +302,10 @@ function start(cfg: SiteConfig) {
     "click",
     (e) => {
       if (bypass) return;
-      if (!isSendButton(e.target as Element | null)) return;
+      const target = e.target as Element | null;
+      if (!isSendButton(target)) return;
 
-      const input = inputWithText();
+      const input = inputWithTextFor(target);
       if (!input) return;
 
       block(e);
@@ -304,8 +321,8 @@ function start(cfg: SiteConfig) {
     (e) => {
       if (bypass) return;
       const form = e.target as HTMLFormElement | null;
-      const input = inputWithText();
-      if (!form || !input || !form.contains(input)) return;
+      const input = form?.querySelector<HTMLElement>(cfg.input);
+      if (!input || readText(input).trim() === "") return;
 
       block(e);
       console.log("[Shadow AI] Form submit caught");
