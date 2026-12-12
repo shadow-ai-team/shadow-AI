@@ -5,11 +5,15 @@ dist/
 __pycache__/
 *.pyc
 .pytest_cache/
+
 # secrets and local data
 .env
 *.db
-data/predictions.jsonl
+data/predictions*.jsonl
 data/synthetic_prompts.csv
+data/_gitleaks_tmp/
+data/_gitleaks_report.json
+
 # editor / OS
 .vscode/
 .DS_Store

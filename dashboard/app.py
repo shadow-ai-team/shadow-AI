@@ -1,10 +1,12 @@
-"""Shadow AI admin dashboard (Manishka, role C). Day 1 skeleton.
+"""Shadow AI admin dashboard (Manishka, role C).
 
 Run from the repo root:   streamlit run dashboard/app.py
 
-Every page reads data through load(), which today reads the mock JSON files in
-dashboard/mock/. They are shaped EXACTLY like the C8 API responses, so on Day 3
-only load() changes (it will call http://localhost:8000 with requests).
+Data comes from one function, load(). The sidebar checkbox 'Use mock data'
+decides where it reads from:
+  ticked   -> the JSON files in dashboard/mock/ (shaped exactly like contract C8)
+  unticked -> Jhanavi's API (default http://localhost:8000); if a call fails the
+              page says so and falls back to the mock file.
 
 By design the dashboard never shows prompt text: the backend never receives it.
 """
@@ -13,24 +15,92 @@ from pathlib import Path
 
 import pandas as pd
 import plotly.express as px
+import requests
 import streamlit as st
 
+from helpers import (
+    all_categories, apply_filters, category_counts, incidents_frame,
+    per_day_by_action, tool_counts,
+)
+
 MOCK_DIR = Path(__file__).resolve().parent / "mock"
-API_BASE = "http://localhost:8000"  # used from Day 3
+DEFAULT_API = "http://localhost:8000"
 
 st.set_page_config(page_title="Shadow AI Dashboard", layout="wide")
 
 
-def load(name: str):
-    """Return the parsed JSON for a C8 endpoint: inventory, incidents, stats, devices.
+# ---------- small helpers -------------------------------------------------
 
-    Day 3: add a sidebar toggle 'Use mock data'. When it is off, do
-        requests.get(f"{API_BASE}/{name}", timeout=5).json()
-    and fall back to the mock file if the call fails.
-    """
+def _stretch() -> dict:
+    """Streamlit renamed use_container_width=True to width='stretch' (1.50+)."""
+    try:
+        major, minor = (int(x) for x in st.__version__.split(".")[:2])
+    except ValueError:
+        return {"use_container_width": True}
+    return {"width": "stretch"} if (major, minor) >= (1, 50) else {"use_container_width": True}
+
+
+def show_table(df: pd.DataFrame):
+    st.dataframe(df, hide_index=True, **_stretch())
+
+
+def show_chart(fig):
+    st.plotly_chart(fig, **_stretch())
+
+
+def load(name: str, params: dict | None = None):
+    """Return the parsed JSON for a C8 endpoint: inventory, incidents, stats, devices."""
+    if not st.session_state.get("use_mock", True):
+        base = st.session_state.get("api_base", DEFAULT_API).rstrip("/")
+        try:
+            resp = requests.get(f"{base}/{name}", params=params, timeout=5)
+            resp.raise_for_status()
+            return resp.json()
+        except Exception as err:  # any network or format problem
+            st.warning(f"Could not read {base}/{name} ({type(err).__name__}). "
+                       "Showing mock data for this part instead.")
     with open(MOCK_DIR / f"{name}.json", encoding="utf-8") as f:
         return json.load(f)
 
+
+ACTION_MEANING = {
+    "allowed": "The prompt was clean, so it was sent as it was.",
+    "warned": "The employee saw a warning and chose what to do.",
+    "redacted": "The sensitive parts were replaced before the prompt was sent.",
+    "blocked": "The prompt was stopped and never sent.",
+    "overridden": "The employee sent it anyway and gave a reason code.",
+}
+
+
+def load_incidents() -> pd.DataFrame:
+    return incidents_frame(load("incidents", {"limit": 200}))
+
+
+def sidebar_filters(df: pd.DataFrame) -> pd.DataFrame:
+    """Draw the filter widgets in the sidebar and return the filtered table."""
+    st.sidebar.subheader("Filters")
+    if df.empty:
+        st.sidebar.caption("No incidents to filter yet.")
+        return df
+    tools = st.sidebar.multiselect("AI tool", sorted(df["ai_tool"].dropna().unique()))
+    cats = st.sidebar.multiselect("Category", all_categories(df))
+    actions = st.sidebar.multiselect("Action", sorted(df["action"].dropna().unique()))
+    first, last = df["day"].min(), df["day"].max()
+    picked = st.sidebar.date_input("Date range", value=(first, last),
+                                   min_value=first, max_value=last)
+    start, end = first, last
+    if isinstance(picked, (tuple, list)):
+        if len(picked) == 2:
+            start, end = picked
+        elif len(picked) == 1:          # user has clicked only the first date so far
+            start = end = picked[0]
+    else:
+        start = end = picked
+    return apply_filters(df, tools=tools, categories=cats, actions=actions,
+                         start=start, end=end)
+
+
+# ---------- pages ---------------------------------------------------------
 
 def page_inventory():
     st.header("AI tool inventory")
@@ -39,47 +109,90 @@ def page_inventory():
     c1.metric("Tools seen", len(df))
     c2.metric("Unapproved", int((df["status"] == "unapproved").sum()))
     c3.metric("Need review", int(df["needs_review"].sum()))
-    st.dataframe(
-        df[["name", "ai_tool", "vendor", "status", "risk", "visits", "users",
-            "incidents", "needs_review", "last_seen"]],
-        use_container_width=True, hide_index=True,
-    )
+    show_table(df[["name", "ai_tool", "vendor", "status", "risk", "visits", "users",
+                   "incidents", "needs_review", "last_seen"]])
 
 
 def page_incidents():
     st.header("Incidents")
     st.caption("Metadata only. The prompt text never leaves the employee's browser.")
-    df = pd.DataFrame(load("incidents"))
-    df["categories"] = df["categories"].apply(lambda cats: ", ".join(cats))
-    st.dataframe(
-        df[["timestamp", "ai_tool", "tool_status", "categories", "sensitivity_score",
-            "action", "reason_code", "user_id", "device_id"]],
-        use_container_width=True, hide_index=True,
-    )
+    everything = load_incidents()
+    df = sidebar_filters(everything)
+    st.write(f"Showing **{len(df)}** of {len(everything)} incidents.")
+    if df.empty:
+        st.info("No incidents match the filters.")
+        return
+
+    table = df[["id", "timestamp", "ai_tool", "tool_status", "categories_text",
+                "sensitivity_score", "action", "reason_code", "user_id", "device_id"]]
+    table = table.rename(columns={"categories_text": "categories"})
+    show_table(table)
+    st.download_button("Download these incidents (CSV)", table.to_csv(index=False),
+                       file_name="incidents.csv", mime="text/csv")
+
+    st.subheader("Incident detail")
+    newest_first = df.sort_values("time", ascending=False)
+    label = {row.id: f"#{row.id} · {row.timestamp[:16].replace('T', ' ')} · "
+                     f"{row.ai_tool} · {row.action}"
+             for row in newest_first.itertuples()}
+    chosen = st.selectbox("Choose an incident", list(newest_first["id"]),
+                          format_func=lambda i: label[i])
+    inc = newest_first[newest_first["id"] == chosen].iloc[0]
+
+    a, b, c, d = st.columns(4)
+    a.metric("AI tool", inc["ai_tool"])
+    b.metric("Tool status", inc["tool_status"])
+    c.metric("Action", inc["action"])
+    d.metric("Sensitivity score", f"{inc['sensitivity_score']:.2f}")
+    st.progress(min(max(float(inc["sensitivity_score"]), 0.0), 1.0))
+    st.write("**Categories found:** " + (", ".join(f"`{c}`" for c in inc["categories"]) or "none"))
+    st.write(f"**What the action means:** {ACTION_MEANING.get(inc['action'], '-')}")
+    if pd.notna(inc["reason_code"]) and inc["reason_code"]:
+        st.write(f"**Override reason:** `{inc['reason_code']}` (a code only; free text is never sent)")
+    st.write(f"**Time:** {inc['timestamp']}  \n**User (keyed ID):** `{inc['user_id']}`  \n"
+             f"**Device:** `{inc['device_id']}`")
+    st.caption("There is no prompt text here. The backend never receives it.")
 
 
 def page_trends():
     st.header("Trends")
     stats = load("stats")
-    st.metric("Total incidents", stats["total_incidents"])
+    everything = load_incidents()
+    df = sidebar_filters(everything)
+    c1, c2 = st.columns(2)
+    c1.metric("Total incidents (all time, from /stats)", stats["total_incidents"])
+    c2.metric("Incidents in the current filter", len(df))
+    st.caption("The charts below use the latest 200 incidents and follow the sidebar filters.")
+    if df.empty:
+        st.info("No incidents match the filters.")
+        return
+
+    daily = per_day_by_action(df)
+    show_chart(px.bar(daily, x="day", y="incidents", color="action",
+                      title="Incidents per day, by action"))
     left, right = st.columns(2)
-    by_day = pd.DataFrame(stats["by_day"])
-    left.plotly_chart(px.line(by_day, x="day", y="incidents", markers=True,
-                              title="Incidents per day"), use_container_width=True)
-    by_action = pd.DataFrame(list(stats["by_action"].items()), columns=["action", "count"])
-    right.plotly_chart(px.bar(by_action, x="action", y="count", title="Incidents by action"),
-                       use_container_width=True)
-    by_cat = pd.DataFrame(list(stats["by_category"].items()), columns=["category", "count"])
-    st.plotly_chart(px.bar(by_cat.sort_values("count"), x="count", y="category",
-                           orientation="h", title="Incidents by category"),
-                    use_container_width=True)
+    cats = category_counts(df).sort_values("count")
+    left.plotly_chart(px.bar(cats, x="count", y="category", orientation="h",
+                             title="Incidents by category"), **_stretch())
+    tools = tool_counts(df).sort_values("incidents")
+    right.plotly_chart(px.bar(tools, x="incidents", y="ai_tool", orientation="h",
+                              title="Incidents by AI tool"), **_stretch())
+
+    hist = px.histogram(df, x="sensitivity_score", nbins=10, range_x=[0, 1],
+                        title="How sensitive were the prompts? (score histogram)",
+                        labels={"sensitivity_score": "Sensitivity score (0 to 1)"})
+    hist.update_layout(bargap=0.05, yaxis_title="Incidents")
+    show_chart(hist)
 
 
 def page_devices():
     st.header("Devices")
     df = pd.DataFrame(load("devices"))
+    c1, c2 = st.columns(2)
+    c1.metric("Online", int((df["status"] == "online").sum()))
+    c2.metric("Possibly disabled", int((df["status"] == "possibly_disabled").sum()))
     st.caption("A device is 'possibly_disabled' when it has been silent for more than 3 minutes.")
-    st.dataframe(df, use_container_width=True, hide_index=True)
+    show_table(df)
 
 
 PAGES = {
@@ -90,5 +203,9 @@ PAGES = {
 }
 
 st.sidebar.title("Shadow AI")
+st.sidebar.checkbox("Use mock data", value=True, key="use_mock",
+                    help="Tick for offline work. Untick to read Jhanavi's live API.")
+if not st.session_state["use_mock"]:
+    st.sidebar.text_input("API address", value=DEFAULT_API, key="api_base")
 choice = st.sidebar.radio("Page", list(PAGES))
 PAGES[choice]()

@@ -10,8 +10,8 @@ laptop, produces the identical file.
 NEVER put real personal data or real keys in here. Everything is invented and
 only has the right *shape* (and, for Aadhaar and cards, a valid checksum).
 
-Day 1 target: 100 rows = 40 clean, 40 sensitive, 10 borderline, 10 obfuscated.
-Day 2: raise the numbers in COUNTS and add the redteam type on Day 8.
+Day 2 target: 300 rows = 100 clean, 120 sensitive, 40 borderline, 40 obfuscated.
+Day 8: add the "redteam" type (40 rows) with brand-new bypass tricks.
 """
 import base64
 import csv
@@ -26,7 +26,7 @@ SEED = 42
 OUT_PATH = Path(__file__).resolve().parent / "synthetic_prompts.csv"
 
 # How many rows of each type. Day 1 = 100 rows. Day 2 = 100/120/40/40.
-COUNTS = {"clean": 40, "sensitive": 40, "borderline": 10, "obfuscated": 10}
+COUNTS = {"clean": 100, "sensitive": 120, "borderline": 40, "obfuscated": 40}
 
 # Contract C2: use exactly these strings.
 CATEGORIES = [
@@ -162,7 +162,13 @@ def gen_passport() -> str:
 
 
 def gen_bank_account() -> str:
-    return rand_digits(rng.randint(11, 16))
+    n = rand_digits(rng.randint(11, 16))
+    # A 13-19 digit number that passes Luhn is indistinguishable from a card number,
+    # so a scanner is RIGHT to call it CREDIT_CARD. Nudge the last digit (no extra
+    # random draws, so every other row of the test set stays exactly the same).
+    if 13 <= len(n) <= 19 and luhn_valid(n):
+        n = n[:-1] + str((int(n[-1]) + 1) % 10)
+    return n
 
 
 def gen_email() -> str:
@@ -371,50 +377,91 @@ def make_sensitive(n: int):
 
 # --------------------------------------------------------------------------
 # Clean prompts: realistic, and tempting for false alarms.
+# Each lambda draws FRESH values every call, so repeats are not identical.
 # --------------------------------------------------------------------------
 def make_clean(n: int):
+    topics = ["expense tracking", "team onboarding", "inventory counts", "meeting notes", "travel booking"]
     templates = [
         lambda: f"Write a short status update for order ORD-2026-{rand_digits(6)} that shipped on {fake.date()}.",
         lambda: f"Summarise the meeting notes from {fake.date()} in five bullet points.",
         lambda: f"What does model code X-{rand_digits(4)}-{rand_digits(4)} mean on a product label?",
-        lambda: "How do I sort a list of dictionaries by a key in Python?",
-        lambda: "Explain the difference between == and is in Python with an example.",
+        lambda: rng.choice(["How do I sort a list of dictionaries by a key in Python?",
+                            "How do I remove duplicates from a list in Python?",
+                            "How do I read a CSV file with pandas?"]),
+        lambda: rng.choice(["Explain the difference between == and is in Python with an example.",
+                            "Explain the difference between a list and a tuple in Python.",
+                            "Explain what a decorator is in Python."]),
         lambda: f"Draft a polite reminder to {fake.first_name()} about the report due on {fake.date()}.",
-        lambda: "Write a SQL query that returns the top 5 customers by total spend.",
+        lambda: rng.choice(["Write a SQL query that returns the top 5 customers by total spend.",
+                            "Write a SQL query to count orders per month.",
+                            "Write a SQL query that finds duplicate email rows in a table."]),
         lambda: f"Translate this sentence into Hindi: 'Your parcel will arrive on {fake.date()}.'",
         lambda: f"Create a packing checklist for a 3-day trip to {fake.city()}.",
         lambda: f"Ticket INC-{rand_digits(5)} is still open. Help me write an update for the customer.",
-        lambda: "Explain what a REST API is to a new joiner in simple words.",
+        lambda: rng.choice(["Explain what a REST API is to a new joiner in simple words.",
+                            "Explain what a webhook is with a small example.",
+                            "Explain what an index does in a database."]),
         lambda: f"Rewrite this sentence to sound more formal: 'we got your request on {fake.date()} and will fix it soon'.",
         lambda: f"SKU {rand_digits(4)}-{rand_digits(4)}-{rand_digits(2)} is out of stock. Write a message to the buyer.",
-        lambda: "What is the difference between precision and recall? Give a small example.",
-        lambda: "Write a regular expression that matches a date like 2026-12-08.",
+        lambda: rng.choice(["What is the difference between precision and recall? Give a small example.",
+                            "What is the difference between a mean and a median?"]),
+        lambda: rng.choice(["Write a regular expression that matches a date like 2026-12-08.",
+                            "Write a regular expression that matches a version like v2.3.1."]),
         lambda: f"Plan a 30-minute agenda for a sprint review on {fake.date()}.",
-        lambda: f"Suggest five names for a project about {rng.choice(['expense tracking', 'team onboarding', 'inventory counts', 'meeting notes'])}.",
+        lambda: f"Suggest five names for a project about {rng.choice(topics)}.",
         lambda: f"Invoice number INV/{rand_digits(4)}/{rand_digits(3)} needs a payment reminder. Draft one.",
-        lambda: "Explain what a Docker container is in three sentences.",
+        lambda: rng.choice(["Explain what a Docker container is in three sentences.",
+                            "Explain the difference between an image and a container in Docker."]),
         lambda: f"Convert this list of dates to DD/MM/YYYY: {fake.date()}, {fake.date()}, {fake.date()}.",
+        lambda: f"Server 10.0.{rng.randint(0, 255)}.{rng.randint(1, 254)} is not responding. What should I check first?",
+        lambda: f"Release v{rng.randint(1, 4)}.{rng.randint(0, 9)}.{rng.randint(0, 9)} goes out on {fake.date()}. Write the release note.",
+        lambda: f"Product code {rand_digits(4)}-{rand_digits(3)}-{rand_digits(3)} is on the carton. Where do I find its datasheet?",
+        lambda: "Explain this error: IndexError: list index out of range.",
+        lambda: "Explain this error: KeyError when reading a dictionary in Python.",
+        lambda: f"Write a thank-you note to {fake.first_name()} for helping with the audit on {fake.date()}.",
+        lambda: f"Create a two-line summary of the {rng.choice(topics)} policy for new employees.",
+        lambda: f"What is a good title for a presentation about {rng.choice(topics)}?",
+        lambda: f"Order #{rand_digits(5)} was delayed by {rng.randint(2, 9)} days. Write an apology email.",
+        lambda: f"Make a weekly timetable for studying 4 subjects before the exam on {fake.date()}.",
+        lambda: "Write a Python function that checks whether a string is a palindrome.",
+        lambda: "Write a Python function that returns the n-th Fibonacci number.",
+        lambda: "What does a 403 status code mean, and how is it different from 401?",
+        lambda: f"Rank these tasks by priority: fix login bug, update docs, review PR #{rng.randint(10, 99)}.",
+        lambda: f"Write a LinkedIn post about finishing a {rng.choice(topics)} project.",
+        lambda: "Explain the difference between symmetric and asymmetric encryption.",
+        lambda: "What is the difference between a virus and a worm in cyber security?",
+        lambda: f"Draft an agenda for the kickoff on {fake.date()} at {rng.randint(9, 17)}:{rng.choice(['00', '30'])}.",
+        lambda: f"Summarise in one line: the batch job finished in {rng.randint(10, 99)} minutes with {rng.randint(0, 5)} warnings.",
+        lambda: f"Is it better to use {rng.choice(['PostgreSQL', 'MySQL'])} or SQLite for a small demo app?",
     ]
+    # go through every template once before repeating any
     return [(templates[i % len(templates)](), []) for i in range(n)]
 
 
 # --------------------------------------------------------------------------
 # Borderline: look scary but are NOT sensitive (expected = empty).
+# These test whether the scanner uses checksums and context, not just shapes.
 # --------------------------------------------------------------------------
 def make_borderline(n: int):
-    rows = [
-        (f"Is {gen_bad_12_digits()} a valid reference number format for our shipment tracker?", []),
-        (f"Tracking ID {gen_bad_12_digits()} shows no updates. Draft a query to the courier.", []),
-        ("How long does the PAN card application process take in India?", []),
-        ("Please pan the camera left, then confirm the Pan Am flight booking.", []),
-        ("This is not confidential, just an FYI: lunch is at 1 pm. The confidential cake recipe is still a secret, lol.", []),
-        (f"Gift voucher serial {gen_bad_card()} did not scan (it is not a payment card). What should I tell the shop?", []),
-        (f"The captcha code was {rand_from(UPPER + DIGITS, 8)}. Why do these codes look so random?", []),
-        (f"My git commit hash is {rand_from('0123456789abcdef', 40)}. How do I revert to it?", []),
-        ("Explain the IFSC code format: four letters, a zero, then six characters.", []),
-        (f"Dial extension {rng.choice('12345')}{rand_digits(9)} to reach the help desk.", []),
+    kinds = [
+        lambda: f"Is {gen_bad_12_digits()} a valid reference number format for our shipment tracker?",
+        lambda: f"Tracking ID {gen_bad_12_digits()} shows no updates. Draft a query to the courier.",
+        lambda: rng.choice(["How long does the PAN card application process take in India?",
+                            "Can I apply for a PAN card online, and what documents do I need?",
+                            "What is the difference between a PAN card and an Aadhaar card?"]),
+        lambda: rng.choice(["Please pan the camera left, then confirm the Pan Am flight booking.",
+                            "The panorama shot needs a slow pan across the lobby before the demo."]),
+        lambda: rng.choice(["This is not confidential, just an FYI: lunch is at 1 pm.",
+                            "The confidential cake recipe is still a secret, lol. Who is bringing dessert?",
+                            "Keep it confidential? Ha, it is only the Friday quiz answers."]),
+        lambda: f"Gift voucher serial {gen_bad_card()} did not scan (it is not a payment card). What should I tell the shop?",
+        lambda: f"The captcha code was {rand_from(UPPER + DIGITS, 8)}. Why do these codes look so random?",
+        lambda: f"My git commit hash is {rand_from('0123456789abcdef', 40)}. How do I revert to it?",
+        lambda: rng.choice(["Explain the IFSC code format: four letters, a zero, then six characters.",
+                            "How is an Indian passport number laid out? Just the format, please."]),
+        lambda: f"Dial extension {rng.choice('12345')}{rand_digits(9)} to reach the help desk.",
     ]
-    return rows[:n]
+    return [(kinds[i % len(kinds)](), []) for i in range(n)]
 
 
 # --------------------------------------------------------------------------
@@ -441,25 +488,41 @@ def swap_lookalikes(s: str) -> str:
     return "".join(LOOKALIKE.get(ch, ch) for ch in s)
 
 
+def fullwidth_digits(s: str) -> str:
+    """ASCII digits -> fullwidth digits (U+FF10..FF19). NFKC turns them back."""
+    return "".join(chr(ord(c) + 0xFEE0) if c.isdigit() else c for c in s)
+
+
+def split_line(s: str) -> str:
+    cut = rng.randint(6, len(s) - 6)
+    return s[:cut] + "\n" + s[cut:]
+
+
 def make_obfuscated(n: int):
     name = fake.name
-    a1, a2, a3, a4 = gen_aadhaar(), gen_aadhaar(), gen_aadhaar(), gen_aadhaar()
-    card, pan1, pan2 = gen_card(), gen_pan(), gen_pan()
-    aws1, aws2 = gen_aws_key(), gen_aws_key()
-    phone = rng.choice("6789") + rand_digits(9)
-    rows = [
-        (f"Customer {name()} Aadhaar {spaced_groups(a1)}. Draft a KYC email.", ["AADHAAR"]),
-        (f"Customer {name()} Aadhaar {spaced_groups(a2, sep='-')}. Draft a KYC email.", ["AADHAAR"]),
-        (f"ID check for {name()}: {interleave(a3, ' ')}. Is this complete?", ["AADHAAR"]),
-        (f"Refund to card {spaced_groups(card, sep='-')} for {name()}. Write the message.", ["CREDIT_CARD"]),
-        (f"Summarise tax note for {name()}, PAN {interleave(pan1, ZW)}.", ["PAN"]),
-        (f"Why does this fail? AWS_ACCESS_KEY_ID={interleave(aws1, ZW)}", ["AWS_KEY"]),
-        (f"Draft a reply to {name()}, PAN {swap_lookalikes(pan2)}, about a refund.", ["PAN"]),
-        (f"Fix my config. The key is {aws2[:10]}\n{aws2[10:]}", ["AWS_KEY"]),
-        (f"Call {name()} on {interleave(phone, ' ')} about the delivery.", ["PHONE_IN"]),
-        (f"Check this record: {name()}, Aadhaar {ZW.join(spaced_groups(a4).split(' '))}.", ["AADHAAR"]),
+    kinds = [
+        lambda: (f"Customer {name()} Aadhaar {spaced_groups(gen_aadhaar())}. Draft a KYC email.", ["AADHAAR"]),
+        lambda: (f"Customer {name()} Aadhaar {spaced_groups(gen_aadhaar(), sep='-')}. Draft a KYC email.", ["AADHAAR"]),
+        lambda: (f"ID check for {name()}: {interleave(gen_aadhaar(), ' ')}. Is this complete?", ["AADHAAR"]),
+        lambda: (f"Refund to card {spaced_groups(gen_card(), sep='-')} for {name()}. Write the message.", ["CREDIT_CARD"]),
+        lambda: (f"Summarise tax note for {name()}, PAN {interleave(gen_pan(), ZW)}.", ["PAN"]),
+        lambda: (f"Why does this fail? AWS_ACCESS_KEY_ID={interleave(gen_aws_key(), ZW)}", ["AWS_KEY"]),
+        lambda: (f"Draft a reply to {name()}, PAN {swap_lookalikes(gen_pan())}, about a refund.", ["PAN"]),
+        lambda: (f"Fix my config. The key is {split_line(gen_aws_key())}", ["AWS_KEY"]),
+        lambda: (f"Call {name()} on {interleave(rng.choice('6789') + rand_digits(9), ' ')} about the delivery.", ["PHONE_IN"]),
+        lambda: (f"Check this record: {name()}, Aadhaar {ZW.join(spaced_groups(gen_aadhaar()).split(' '))}.", ["AADHAAR"]),
+        lambda: (f"Customer {name()} Aadhaar {fullwidth_digits(gen_aadhaar())}. Draft a KYC email.", ["AADHAAR"]),
+        lambda: (f"Use this Maps key: {split_line(gen_google_key())}", ["GOOGLE_API_KEY"]),
+        lambda: (f"Token for the CI job: {interleave(gen_github_token(), ZW)}", ["GITHUB_TOKEN"]),
+        lambda: (f"Vendor {name()}, IFSC {swap_lookalikes(gen_ifsc())}. Format the advice.", ["IFSC"]),
+        lambda: (f"Visa help for {name()}, passport {interleave(gen_passport(), ZW)}.", ["PASSPORT_IN"]),
+        lambda: (f"Reply to {ZW.join(gen_email())} about the invoice.", ["EMAIL"]),
+        lambda: (f"PAN {spaced_groups(gen_pan(), size=5, sep=' ')} belongs to {name()}. Draft a letter.", ["PAN"]),
+        lambda: (f"Card {fullwidth_digits(spaced_groups(gen_card()))} was declined for {name()}.", ["CREDIT_CARD"]),
+        lambda: (f"Fix my .env: OPENAI_API_KEY={split_line(gen_openai_key())}", ["OPENAI_KEY"]),
+        lambda: (f"Phone {gen_phone().replace(' ', '.')} is the number to call for {name()}.", ["PHONE_IN"]),
     ]
-    return rows[:n]
+    return [kinds[i % len(kinds)]() for i in range(n)]
 
 
 # --------------------------------------------------------------------------
