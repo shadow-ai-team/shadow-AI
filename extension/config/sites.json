@@ -1,7 +1,7 @@
 {
   "chatgpt.com": {
-    "input": "#prompt-textarea",
-    "sendButton": "button[data-testid='send-button']"
+  "input": "#prompt-textarea, div.ProseMirror[contenteditable='true']",
+  "sendButton": "button[data-testid='send-button'], button[aria-label='Send']"
   },
   "gemini.google.com": {
     "input": "rich-textarea div[contenteditable='true']",
