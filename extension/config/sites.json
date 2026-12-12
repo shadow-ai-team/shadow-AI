@@ -1,1 +1,14 @@
-{}
+{
+  "chatgpt.com": {
+    "input": "#prompt-textarea",
+    "sendButton": "button[data-testid='send-button']"
+  },
+  "gemini.google.com": {
+    "input": "rich-textarea div[contenteditable='true']",
+    "sendButton": "button[aria-label*='Send']"
+  },
+  "claude.ai": {
+    "input": "div[contenteditable='true']",
+    "sendButton": "button[aria-label*='Send']"
+  }
+}
