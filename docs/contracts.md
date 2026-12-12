@@ -87,6 +87,7 @@ Severity order: allow < warn < redact < block. Final action = the most severe.
   "status": "approved",             // approved | unapproved
   "trains_on_data": "opt-out",      // yes | no | opt-out | unknown
   "retention": "30 days",           // free text, "unknown" if not found
+  "retention_class": "long",        // short (<=30 days) | long | unknown  (used by the risk score)
   "risk": 3                         // 1 (low) .. 5 (high), computed by Jhanavi
 }
 ```
@@ -112,7 +113,8 @@ chrome.runtime.sendMessage({ kind: "tool_status", domain: "chatgpt.com" })
 
 ```
 POST /events   headers: X-Device-Id: <device_id>
-                         X-Signature: hex(HMAC_SHA256(device_key, raw_body_bytes))
+                         X-Sent-At:   <ISO time the request is SENT, e.g. 2026-12-08T10:15:00Z>
+                         X-Signature: hex(HMAC_SHA256(device_key, sent_at + "\n" + raw_body_bytes))
 body (one of):
 { "type": "incident", "ai_tool": "chatgpt.com", "tool_status": "unapproved",
   "categories": ["PAN","AWS_KEY"], "sensitivity_score": 0.87, "action": "redacted",
@@ -129,15 +131,19 @@ body (one of):
 POST /heartbeat  (same two headers)
 { "extension_version": "0.3.0", "timestamp": "...", "nonce": "..." }
 
-Backend rules: reject 401 if signature is wrong; 401 if timestamp is more than
-300 s away from server time; 409 if the nonce was already used.
+Backend rules: 401 if a header is missing, the device is unknown or the
+signature is wrong; 401 if X-Sent-At is more than 300 s from server time;
+409 if the nonce was already used; 422 if the event "timestamp" is more than
+5 min in the future or older than 7 days. "timestamp" = when it HAPPENED
+(queued events can be up to 7 days old); X-Sent-At = when it was SENT.
 The user id is NOT in the event. The backend adds it from the device record.
 ```
 
 ## C8. Backend API
 
 ```
-POST /register   {"email": "demo.user@company.test", "extension_version": "0.3.0"}
+POST /register   {"email": "demo.user@company.test", "extension_version": "0.3.0",
+                  "enroll_code": null}     (required only if ENROLL_CODE is set, else 403)
                  -> {"device_id": "dev-<8 hex>", "device_key": "<64 hex>"}
                  backend stores user_id = HMAC_SHA256(SERVER_PEPPER, lower(email));
                  the raw email is NOT stored.
@@ -150,8 +156,12 @@ GET  /stats      -> {total_incidents, by_action:{...}, by_category:{...},
                       by_day:[{day, incidents}], top_tools:[{ai_tool, incidents}]}
 GET  /devices    -> [{device_id, user_id, last_seen, status}]
                       status = online | possibly_disabled (silent > 3 min)
-GET  /extensions -> [{name, id, devices}]
-GET  /audit/verify -> {ok: true, entries: 412}  or  {ok: false, broken_at: 57}
+GET  /extensions -> [{name, id, devices}]   (each ext_inventory report REPLACES that device's list)
+GET  /catalog    -> [{domain, name, vendor, category, status, trains_on_data, retention,
+                      hosting_country, risk, risk_reasons, source}]  riskiest first
+     /inventory rows also carry risk (1-5) and risk_reasons
+GET  /audit/verify -> {ok: true, entries: 412}  or  {ok: false, broken_at: 57, reason: "..."}
+Rate limit: more than 60 requests per device per minute -> 429 (RATE_LIMIT_PER_MIN in .env)
 GET  /health     -> {ok: true}
 Base URL for local work: http://localhost:8000
 ```
@@ -187,4 +197,8 @@ Scan CLI (Sweethe builds, Manishka uses):
 
 | Date | Change | Agreed by |
 | --- | --- | --- |
-| | | |
+| 2026-12-07 | C7: signature now covers X-Sent-At + body, so queued (offline) events can be resent later with a fresh nonce. Only Jhanavi's code signs, so no change for A or C. | Jhanavi (owner of both ends) |
+| 2026-12-07 | C8: optional enroll_code on /register. | Jhanavi |
+| 2026-12-07 | C6 also accepts kind "register" and "device_info" (from the registration page only). | Jhanavi |
+| 2026-12-07 | C5: optional fields source, notes, checked added for researched tools. | Jhanavi |
+| 2026-12-10 | C5: retention_class added. C8: /catalog, risk + risk_reasons on /inventory, 429 rate limit, ext_inventory replaces the device's list, audit reason text. | Jhanavi |
