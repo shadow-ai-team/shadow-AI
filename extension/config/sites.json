@@ -10,7 +10,8 @@
     "response": "message-content, div.markdown.markdown-main-panel"
   },
   "claude.ai": {
-    "input": "div[contenteditable='true']",
-    "sendButton": "button[aria-label*='Send']"
+    "input": "div#box[contenteditable='true'], div[contenteditable='true'][data-testid^='chat-input']",
+    "sendButton": "button[data-testid='chat-input-send'], button[aria-label='Send message']",
+    "response": "[data-testid='assistant-message']"
   }
 }
