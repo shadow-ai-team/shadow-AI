@@ -4,9 +4,13 @@ import { decide, redactsCategory, type ToolStatus } from "../policy/index";
 import { loadPolicy } from "../policy/storage";
 import { showModal, type ReasonCode } from "./modal";
 import { redactText, restorePlaceholders } from "./redact";
+import { showToast } from "./toast";
 
 type SiteConfig = { input: string; sendButton: string; response?: string };
 type IncidentAction = "allowed" | "warned" | "redacted" | "blocked" | "overridden";
+
+// Messages above this size get a "Checking..." notice first
+const BIG_MESSAGE = 20000;
 
 const config = (sites as Record<string, SiteConfig>)[location.hostname];
 
@@ -158,6 +162,7 @@ function start(cfg: SiteConfig) {
     const button = sendButtonFor(input);
     if (!button) {
       console.warn("[Shadow AI] Send button not found - check sendButton in sites.json");
+      showToast("Couldn't find the send button, so your message wasn't sent. Please press send again.");
       return;
     }
     bypass = true;
@@ -179,6 +184,12 @@ function start(cfg: SiteConfig) {
   async function handleSend(input: HTMLElement, text: string) {
     busy = true;
     try {
+      // Big message: show a notice first, so the user knows why there's a pause
+      if (text.length > BIG_MESSAGE) {
+        showToast("Checking your message for sensitive data…", 2000);
+        await wait(30); // let the notice appear before the scan starts
+      }
+
       // 1. Scan
       const result = scan(text);
       console.log("[Shadow AI] Scan:", result.categories, "score", result.score, `(${result.ms.toFixed(1)} ms)`);
@@ -234,6 +245,7 @@ function start(cfg: SiteConfig) {
         const leftover = scan(readText(box)).categories.filter((c) => redactsCategory(c, toolStatus, policy));
         if (leftover.length > 0) {
           console.warn("[Shadow AI] Redaction did not apply, NOT sending. Still found:", leftover);
+          showToast("Couldn't redact automatically, so your message was NOT sent. Please remove the sensitive data and try again.");
           reportIncident(result.categories, result.score, "blocked");
           return;
         }
@@ -250,15 +262,41 @@ function start(cfg: SiteConfig) {
       if (choice === "edit") input.focus();
       reportIncident(result.categories, result.score, action === "warn" ? "warned" : "blocked");
     } catch (err) {
-      // Something went wrong: log it clearly and do NOT send (fail safe)
+      // Something went wrong: tell the user, and do NOT send (fail safe)
       if (String(err).includes("Extension context invalidated")) {
-        console.warn("[Shadow AI] Shadow AI Guard was updated - please refresh this page. Message NOT sent.");
+        console.warn("[Shadow AI] Extension was updated - page needs a refresh. Message NOT sent.");
+        showToast("Shadow AI Guard was updated. Please refresh this page. Your message was not sent.", 10000);
       } else {
         console.error("[Shadow AI] Error while checking the prompt, NOT sending:", err);
+        showToast("Something went wrong while checking your message, so it was not sent. Please try again.");
       }
     } finally {
       busy = false;
     }
+  }
+
+  // ---------- Fail safe: the prompt box can't be found ----------
+  // If the site changed and our selectors no longer match, we can't redact,
+  // but we still BLOCK sensitive text typed into any text box on the page.
+  function failSafeCheck(e: Event, box: HTMLElement): boolean {
+    const text = readText(box);
+    if (text.trim() === "") return false;
+    const r = scan(text);
+    if (r.categories.length === 0) return false; // clean: let the site handle it
+    block(e);
+    console.warn("[Shadow AI] Prompt box not recognised - blocked sensitive text (fail safe):", r.categories);
+    showToast(
+      `This message was blocked because it contains ${r.categories.join(", ")}. ` +
+      "Shadow AI Guard can't fully protect this page right now, so redaction isn't available. Please remove the sensitive data.",
+      10000
+    );
+    reportIncident(r.categories, r.score, "blocked");
+    return true;
+  }
+
+  // Any text box on the page, used only when the real prompt box can't be found
+  function anyTextBox(el: Element | null): HTMLElement | null {
+    return el?.closest<HTMLElement>("[contenteditable='true'], textarea") ?? null;
   }
 
   // ---------- Catch Enter (set up IMMEDIATELY, before the site's own code) ----------
@@ -270,13 +308,21 @@ function start(cfg: SiteConfig) {
 
       const target = e.target as HTMLElement | null;
       const input = target?.closest<HTMLElement>(cfg.input);
-      if (!input) return; // Enter was pressed somewhere else
+
+      if (!input) {
+        // Not the prompt box. If NO prompt box exists at all, the site has changed: fail safe.
+        if (!findInput()) {
+          const box = anyTextBox(target);
+          if (box) failSafeCheck(e, box);
+        }
+        return;
+      }
 
       const text = readText(input);
       if (text.trim() === "") return;
 
       block(e);
-      if (!busy) void handleSend(input, text);
+      if (!busy) void handleSend(input, text); // a second Enter while busy is simply blocked
     },
     true
   );
@@ -322,7 +368,14 @@ function start(cfg: SiteConfig) {
       if (bypass) return;
       const form = e.target as HTMLFormElement | null;
       const input = form?.querySelector<HTMLElement>(cfg.input);
-      if (!input || readText(input).trim() === "") return;
+
+      if (!input) {
+        // No recognised prompt box in this form: fail safe on any text box inside it
+        const box = form?.querySelector<HTMLElement>("[contenteditable='true'], textarea");
+        if (box && !findInput()) failSafeCheck(e, box);
+        return;
+      }
+      if (readText(input).trim() === "") return;
 
       block(e);
       console.log("[Shadow AI] Form submit caught");
@@ -331,14 +384,19 @@ function start(cfg: SiteConfig) {
     true
   );
 
-  // ---------- Paste: early heads-up in the console ----------
+  // ---------- Paste: early heads-up ----------
   window.addEventListener(
     "paste",
     (e) => {
       const text = e.clipboardData?.getData("text/plain") ?? "";
       if (!text) return;
       const r = scan(text);
-      if (r.categories.length > 0) console.log("[Shadow AI] Pasted text contains:", r.categories);
+      if (r.categories.length === 0) return;
+      console.log("[Shadow AI] Pasted text contains:", r.categories);
+      // If we can't see the prompt box, tell the user straight away
+      if (!findInput()) {
+        showToast(`The text you pasted contains ${r.categories.join(", ")}. It will be blocked if you try to send it.`);
+      }
     },
     true
   );

@@ -23,12 +23,16 @@ function near(text: string, start: number, end: number, keyword: RegExp, window 
   return keyword.test(around);
 }
 
-// Compiled once when the file loads (faster than building them on every scan)
+// Compiled once when the file loads.
+// Every pattern starts with a "not straight after" check (?<!...), so it can only
+// begin at the START of a word or number. This keeps scans fast even on huge,
+// strange input (protection against ReDoS - regex denial of service).
 const RE = {
   AADHAAR: /(?<!\d)[2-9]\d{11}(?!\d)/g,
   PAN: /(?<![A-Za-z0-9])[A-Z]{5}\d{4}[A-Z](?![A-Za-z0-9])/g,
   CREDIT_CARD: /(?<!\d)\d{13,19}(?!\d)/g,
-  EMAIL: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
+  // Local part 1-64 chars (email standard), domain up to 253, ending like ".com"
+  EMAIL: /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){0,8}\.[A-Za-z]{2,24}(?![A-Za-z])/g,
   PHONE_IN: /(?<![\d+])(?:\+91|91|0)?[6-9]\d{9}(?!\d)/g,
   IFSC: /(?<![A-Za-z0-9])[A-Z]{4}0[A-Z0-9]{6}(?![A-Za-z0-9])/g,
   PASSPORT_IN: /(?<![A-Za-z0-9])[A-Z]\d{7}(?![A-Za-z0-9])/g,

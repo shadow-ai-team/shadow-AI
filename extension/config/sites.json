@@ -5,8 +5,9 @@
     "response": "[data-markdown-text-style='assistant-message']"
   },
   "gemini.google.com": {
-    "input": "rich-textarea div[contenteditable='true']",
-    "sendButton": "button[aria-label*='Send']"
+    "input": "div.ql-editor[contenteditable='true']",
+    "sendButton": "button[aria-label='Send message']",
+    "response": "message-content, div.markdown.markdown-main-panel"
   },
   "claude.ai": {
     "input": "div[contenteditable='true']",
