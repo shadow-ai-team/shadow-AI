@@ -51,8 +51,18 @@ function toAsciiDigit(c: string): string {
   return c;
 }
 
+// "%40" -> "@". Only normal printable characters are decoded.
+const PERCENT = /^%[0-9A-Fa-f]{2}$/;
+function decodePercent(s: string): string | null {
+  if (!PERCENT.test(s)) return null;
+  const code = parseInt(s.slice(1), 16);
+  return code >= 0x20 && code <= 0x7e ? String.fromCharCode(code) : null;
+}
+
 // Characters removed when they sit between two digits: "1234 5678" -> "12345678"
 const DIGIT_SEPARATORS = new Set([" ", ".", "-", "/", "_"]);
+// Up to this many separators in a row are removed ("4111  1111" -> "41111111")
+const MAX_SEPARATOR_RUN = 2;
 
 function isDigit(c: string | undefined): boolean {
   return c !== undefined && c >= "0" && c <= "9";
@@ -61,12 +71,22 @@ function isDigit(c: string | undefined): boolean {
 export function normalize(input: string, options: { joinDigits?: boolean } = {}): Normalized {
   const joinDigits = options.joinDigits ?? true;
 
-  // ---- Pass 1: NFKC, remove zero-width, map look-alikes and other digits ----
+  // ---- Pass 1: %-decoding, NFKC, remove zero-width, map look-alikes and other digits ----
   const chars: string[] = [];
   const s1: number[] = [];
   const e1: number[] = [];
 
   for (let i = 0; i < input.length; ) {
+    // URL-encoded character, e.g. "%40" -> "@" (points back to all 3 original characters)
+    const decoded = input[i] === "%" ? decodePercent(input.slice(i, i + 3)) : null;
+    if (decoded) {
+      chars.push(decoded);
+      s1.push(i);
+      e1.push(i + 3);
+      i += 3;
+      continue;
+    }
+
     const ch = String.fromCodePoint(input.codePointAt(i)!);
     const next = i + ch.length; // emojis take 2 positions, most chars take 1
 
@@ -83,17 +103,22 @@ export function normalize(input: string, options: { joinDigits?: boolean } = {})
     i = next;
   }
 
-  // ---- Pass 2: join digits split by a single space, dot, dash, slash or underscore ----
+  // ---- Pass 2: join digits split by up to 2 spaces, dots, dashes, slashes or underscores ----
   const text: string[] = [];
   const starts: number[] = [];
   const ends: number[] = [];
 
   for (let k = 0; k < chars.length; k++) {
-    const c = chars[k];
-    if (joinDigits && DIGIT_SEPARATORS.has(c) && isDigit(chars[k - 1]) && isDigit(chars[k + 1])) {
-      continue; // skip the separator
+    if (joinDigits && DIGIT_SEPARATORS.has(chars[k]) && isDigit(chars[k - 1])) {
+      // How many separators in a row start here? (stop counting after 3)
+      let j = k;
+      while (j < chars.length && j - k <= MAX_SEPARATOR_RUN && DIGIT_SEPARATORS.has(chars[j])) j++;
+      if (j - k <= MAX_SEPARATOR_RUN && isDigit(chars[j])) {
+        k = j - 1; // skip the whole run of separators
+        continue;
+      }
     }
-    text.push(c);
+    text.push(chars[k]);
     starts.push(s1[k]);
     ends.push(e1[k]);
   }

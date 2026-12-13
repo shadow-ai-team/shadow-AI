@@ -32,6 +32,18 @@ describe("red-team fixes (must stay caught)", () => {
   it("AWS key hidden in base64", () => {
     expect(scan(`config ${btoa(AWS)}`).categories).toContain("AWS_KEY");
   });
+  it("card with double spaces (R14)", () => {
+    expect(scan("card 4111  1111  1111  1111").categories).toContain("CREDIT_CARD");
+  });
+  it("URL-encoded email (R23)", () => {
+    expect(scan("mail demo.user%40company.test").categories).toContain("EMAIL");
+  });
+  it("leetspeak confidential (R27)", () => {
+    expect(scan("This is c0nfident1al").categories).toContain("CONFIDENTIAL_MARKER");
+  });
+  it("leetspeak 'internal only' across two spaces", () => {
+    expect(scan("1nt3rnal  0nly please").categories).toContain("CONFIDENTIAL_MARKER");
+  });
 });
 
 describe("red-team fixes do not add false alarms", () => {
@@ -46,5 +58,14 @@ describe("red-team fixes do not add false alarms", () => {
   });
   it("a file path is not flagged", () => {
     expect(scan("see src/components/HeaderMenuButton.tsx").categories).toEqual([]);
+  });
+  it("a percentage is not flagged", () => {
+    expect(scan("Sales grew 50% and costs fell 20%").categories).toEqual([]);
+  });
+  it("'agenda' and 'standard' are not NDA", () => {
+    expect(scan("Here is the agenda and the standard plan").categories).toEqual([]);
+  });
+  it("three spaces between numbers do NOT join", () => {
+    expect(scan("card 4111   1111   1111   1111").categories).not.toContain("CREDIT_CARD");
   });
 });
