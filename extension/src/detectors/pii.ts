@@ -29,9 +29,10 @@ function near(text: string, start: number, end: number, keyword: RegExp, window 
 // strange input (protection against ReDoS - regex denial of service).
 const RE = {
   AADHAAR: /(?<!\d)[2-9]\d{11}(?!\d)/g,
-  PAN: /(?<![A-Za-z0-9])[A-Z]{5}\d{4}[A-Z](?![A-Za-z0-9])/g,
+  // 5 letters, 4 digits, 1 letter; one optional space or dash between the parts
+  PAN: /(?<![A-Za-z0-9])[A-Za-z]{5}[ -]?\d{4}[ -]?[A-Za-z](?![A-Za-z0-9])/g,
   CREDIT_CARD: /(?<!\d)\d{13,19}(?!\d)/g,
-  // Local part 1-64 chars (email standard), domain up to 253, ending like ".com"
+  // Local part 1-64 chars (email standard), domain parts up to 63, ending like ".com"
   EMAIL: /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){0,8}\.[A-Za-z]{2,24}(?![A-Za-z])/g,
   PHONE_IN: /(?<![\d+])(?:\+91|91|0)?[6-9]\d{9}(?!\d)/g,
   IFSC: /(?<![A-Za-z0-9])[A-Z]{4}0[A-Z0-9]{6}(?![A-Za-z0-9])/g,
@@ -42,14 +43,19 @@ const RE = {
 // Keywords (no "g" flag, so .test() is safe to reuse)
 const ACCOUNT_WORDS = /\b(account|a\/c|acc\.?\s*no)/i;
 const PASSPORT_WORDS = /passport/i;
+const PAN_WORDS = /\bpan\b|permanent account/i;
 
 export function detectPII(text: string): Match[] {
   return [
     // 12 digits, first digit 2-9, Verhoeff must pass
     ...collect(text, "AADHAAR", RE.AADHAAR, (v) => (verhoeff(v) ? "high" : null)),
 
-    // 5 letters, 4 digits, 1 letter
-    ...collect(text, "PAN", RE.PAN, () => "high"),
+    // PAN. Upper case = high. Lower case only counts if the word "PAN" is nearby,
+    // because many usernames look like a lower-case PAN (e.g. "rahul1990k").
+    ...collect(text, "PAN", RE.PAN, (v, s, e, t) => {
+      if (!/[a-z]/.test(v)) return "high";
+      return near(t, s, e, PAN_WORDS) ? "medium" : null;
+    }),
 
     // 13-19 digits, Luhn must pass
     ...collect(text, "CREDIT_CARD", RE.CREDIT_CARD, (v) => (luhn(v) ? "high" : null)),

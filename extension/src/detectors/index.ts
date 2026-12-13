@@ -2,6 +2,7 @@ import { normalize, noNormalize, type Normalized } from "./normalize";
 import { detectPII } from "./pii";
 import { detectSecrets } from "./secrets";
 import { detectOther } from "./other";
+import { detectEncoded } from "./encoded";
 import { computeScore } from "./score";
 import type { Match, DetectionResult } from "./types";
 
@@ -51,6 +52,9 @@ export function scan(text: string, options: ScanOptions = {}): DetectionResult {
   const rawText = useNormalize ? normalize(text, { joinDigits: false }) : piiText;
 
   const found = [
+    // Base64 decoding is part of the "normalizer" defences, so --no-normalize turns it off.
+    // It comes first so that, on the same span, its category wins over HIGH_ENTROPY_SECRET.
+    ...(useNormalize ? mapBack(detectEncoded(rawText.text), rawText) : []),
     ...mapBack(detectPII(piiText.text), piiText),
     ...mapBack(detectSecrets(rawText.text), rawText),
     ...mapBack(detectOther(rawText.text), rawText),
