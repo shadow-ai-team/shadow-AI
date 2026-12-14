@@ -11,26 +11,98 @@ function collect(text: string, category: string, re: RegExp, confidence: Confide
   return out;
 }
 
-// Compiled once when the file loads
 const RE = {
-  // AKIA or ASIA + 16 upper-case letters or digits
   AWS_KEY: /(?<![A-Z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Z0-9])/g,
-  // AIza + 35 characters
   GOOGLE_API_KEY: /(?<![A-Za-z0-9_-])AIza[0-9A-Za-z_-]{35}(?![A-Za-z0-9_-])/g,
-  // sk- or sk-proj- followed by 20+ characters
   OPENAI_KEY: /(?<![A-Za-z0-9_-])sk-(?:proj-)?[A-Za-z0-9_-]{20,}/g,
-  // ghp_, gho_, ghu_, ghs_, ghr_ + 36 characters, or github_pat_...
   GITHUB_TOKEN: /(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,})(?![A-Za-z0-9_])/g,
-  // three base64url parts separated by dots, first starts with eyJ
-  JWT: /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}/g,
+  // three base64url parts, first starts with eyJ; spaces or a new line after a dot are allowed
+  JWT: /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{5,}\.\s*[A-Za-z0-9_-]{5,}\.\s*[A-Za-z0-9_-]{5,}/g,
   // the whole key block, from BEGIN to END (or to the end of the text if END is missing)
   PRIVATE_KEY: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
-  // candidate tokens for the entropy check: 20+ key-like characters in a row
+  // A private key pasted WITHOUT its BEGIN line (standard opening bytes of RSA/EC keys)
+  PRIVATE_KEY_BODY:
+    /(?<![A-Za-z0-9+/])(?:MII[A-Za-z0-9+/]{3}IBADANBgkqhkiG9w0BAQEFAAS|MII[A-Za-z0-9+/]{3}IBAAKC|MHcCAQEEI|MIGHAgEAMBMGByqGSM49)[A-Za-z0-9+/=]*(?:[ \t]*\r?\n[ \t]*[A-Za-z0-9+/=]{16,})*/g,
   TOKEN: /[A-Za-z0-9+/=_-]{20,}/g,
 };
 
-// How random a string looks, in bits per character.
-// All the same letter = 0. Every character different = high.
+// ---------- Keys split by whitespace: "AKIA2E 5MZL5GJ81NG2QG", "AKIA2E\t5MZL..." ----------
+
+const KEY_START = /(?<![A-Za-z0-9_-])(?:AKIA|ASIA|AIza|sk-|gh[pousr]_|github_pat_)/g;
+const KEY_CHAR = /[A-Za-z0-9_-]/;
+const SPACE = /\s/;
+const MAX_GAPS = 2;     // at most 2 places where the key is split
+const MAX_GAP_SIZE = 3; // each split is at most 3 whitespace characters (spaces, tab, new line)
+
+// [category, pattern anchored at the start, must mix character types]
+const SPLIT_KEYS: [string, RegExp, boolean][] = [
+  ["AWS_KEY", /^(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Z0-9])/, false],
+  ["GOOGLE_API_KEY", /^AIza[0-9A-Za-z_-]{35}(?![A-Za-z0-9_-])/, false],
+  ["OPENAI_KEY", /^sk-(?:proj-)?[A-Za-z0-9_-]{20,}/, true],
+  ["GITHUB_TOKEN", /^(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,})(?![A-Za-z0-9_])/, true],
+];
+
+// How long a complete key of this kind is (gaps are only skipped before this length)
+function minLengthFor(prefix: string): number {
+  if (prefix.startsWith("AKIA") || prefix.startsWith("ASIA")) return 20;
+  if (prefix.startsWith("AIza")) return 39;
+  if (prefix.startsWith("sk-")) return 23;
+  if (prefix.startsWith("github_pat_")) return 33;
+  return 40; // ghp_ etc.
+}
+
+function detectSplitKeys(text: string): Match[] {
+  const out: Match[] = [];
+  for (const m of text.matchAll(KEY_START)) {
+    const start = m.index!;
+    const minLength = minLengthFor(m[0]);
+    const joined: string[] = [];
+    const origin: number[] = [];
+    let gaps = 0;
+
+    for (let i = start; i < text.length && joined.length < 120; i++) {
+      const c = text[i];
+
+      if (SPACE.test(c)) {
+        // How long is this run of whitespace?
+        let j = i;
+        while (j < text.length && SPACE.test(text[j])) j++;
+        const size = j - i;
+        // Skip it ONLY if: few gaps so far, short gap, key not complete yet,
+        // and key characters on both sides
+        if (
+          gaps < MAX_GAPS && size <= MAX_GAP_SIZE && joined.length < minLength &&
+          KEY_CHAR.test(text[i - 1] ?? "") && KEY_CHAR.test(text[j] ?? "")
+        ) {
+          gaps++;
+          i = j - 1; // jump over the whole gap
+          continue;
+        }
+        break;
+      }
+
+      if (!KEY_CHAR.test(c)) break;
+      joined.push(c);
+      origin.push(i);
+    }
+    if (gaps === 0) continue; // not split: the normal patterns handle it
+
+    const s = joined.join("");
+    for (const [category, re, needsMix] of SPLIT_KEYS) {
+      const hit = re.exec(s);
+      if (!hit) continue;
+      if (needsMix && charTypes(hit[0]) < 3) continue; // "sk-" followed by ordinary words
+      const end = origin[hit[0].length - 1] + 1;
+      if (!SPACE.test(text.slice(start, end))) continue; // must really be split
+      out.push({ category, start, end, confidence: "high" });
+      break;
+    }
+  }
+  return out;
+}
+
+// ---------- Entropy ----------
+
 export function shannonEntropy(s: string): number {
   const counts = new Map<string, number>();
   for (const c of s) counts.set(c, (counts.get(c) ?? 0) + 1);
@@ -42,7 +114,6 @@ export function shannonEntropy(s: string): number {
   return h;
 }
 
-// How many kinds of character: upper-case, lower-case, digits, symbols
 function charTypes(s: string): number {
   let types = 0;
   if (/[A-Z]/.test(s)) types++;
@@ -52,7 +123,6 @@ function charTypes(s: string): number {
   return types;
 }
 
-// Tune this later using Manishka's evaluation results
 const ENTROPY_THRESHOLD = 4.0;
 
 export function detectSecrets(text: string): Match[] {
@@ -72,8 +142,8 @@ export function detectSecrets(text: string): Match[] {
     ...collect(text, "GITHUB_TOKEN", RE.GITHUB_TOKEN, "high"),
     ...collect(text, "JWT", RE.JWT, "high"),
     ...collect(text, "PRIVATE_KEY", RE.PRIVATE_KEY, "high"),
-    // Entropy matches are "medium". If a known key is in the same place,
-    // the "high" one wins in dedupe, so this only catches UNKNOWN keys.
+    ...collect(text, "PRIVATE_KEY", RE.PRIVATE_KEY_BODY, "high"),
+    ...detectSplitKeys(text),
     ...entropy,
   ];
 }
