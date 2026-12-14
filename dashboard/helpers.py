@@ -83,3 +83,75 @@ def per_day_by_action(df) -> pd.DataFrame:
     return (
         df.groupby(["day", "action"]).size().reset_index(name="incidents").sort_values("day")
     )
+
+
+# ---------- Day 6: compliance report ---------------------------------------
+
+MAPPING_COLUMNS = ["#", "Feature", "LLM02", "NIST", "DPDP", "Evidence"]
+
+
+def parse_mapping(markdown_text: str) -> pd.DataFrame:
+    """Read the feature table out of docs/compliance_mapping.md.
+
+    A feature row looks like:  | 7 | **Policy engine** ... | ... | ... | ... | `path` |
+    Only lines whose first cell is a number are used, so headings and the other
+    tables in the file are skipped. The doc stays the single source of truth.
+    """
+    rows = []
+    for line in markdown_text.splitlines():
+        line = line.strip()
+        if not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if len(cells) == len(MAPPING_COLUMNS) and cells[0].isdigit():
+            cells = [c.replace("**", "") for c in cells]
+            rows.append(cells)
+    return pd.DataFrame(rows, columns=MAPPING_COLUMNS)
+
+
+def report_summary(df) -> dict:
+    """Headline numbers for one set of incidents (already cut to a date range)."""
+    if df.empty:
+        return {"total": 0, "by_action": {}, "top_categories": [], "top_tools": [],
+                "users": 0, "devices": 0, "unapproved_tool_incidents": 0}
+    return {
+        "total": int(len(df)),
+        "by_action": {k: int(v) for k, v in df["action"].value_counts().items()},
+        "top_categories": [(r.category, int(r.count)) for r in category_counts(df).head(5).itertuples()],
+        "top_tools": [(r.ai_tool, int(r.incidents)) for r in tool_counts(df).head(5).itertuples()],
+        "users": int(df["user_id"].nunique()),
+        "devices": int(df["device_id"].nunique()),
+        "unapproved_tool_incidents": int((df["tool_status"] != "approved").sum()),
+    }
+
+
+def report_markdown(summary: dict, mapping: pd.DataFrame, start, end) -> str:
+    """A downloadable report: the numbers for the date range, then the mapping table."""
+    def pairs(items):
+        return "\n".join(f"- {name}: {n}" for name, n in items) or "- none"
+    actions = "\n".join(f"- {k}: {v}" for k, v in summary["by_action"].items()) or "- none"
+    lines = [
+        "# Shadow AI compliance report",
+        "",
+        f"Period: {start} to {end}",
+        "",
+        "Metadata only. Prompt text is never sent to or stored by the backend.",
+        "Not legal advice; see docs/compliance_mapping.md for limits.",
+        "",
+        "## Summary",
+        "",
+        f"- Incidents: {summary['total']}",
+        f"- Users involved (keyed IDs): {summary['users']}",
+        f"- Devices: {summary['devices']}",
+        f"- Incidents on tools that are not approved: {summary['unapproved_tool_incidents']}",
+        "",
+        "### By action", "", actions, "",
+        "### Top categories", "", pairs(summary["top_categories"]), "",
+        "### Top AI tools", "", pairs(summary["top_tools"]), "",
+        "## Control mapping", "",
+        "| " + " | ".join(MAPPING_COLUMNS) + " |",
+        "| " + " | ".join("---" for _ in MAPPING_COLUMNS) + " |",
+    ]
+    for row in mapping.itertuples(index=False):
+        lines.append("| " + " | ".join(str(c) for c in row) + " |")
+    return "\n".join(lines) + "\n"

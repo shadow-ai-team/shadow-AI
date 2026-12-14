@@ -5,6 +5,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY dashboard/ /app/dashboard/
+COPY docs/compliance_mapping.md /app/docs/compliance_mapping.md
 RUN useradd --create-home --uid 10001 appuser
 USER appuser
 EXPOSE 8501
