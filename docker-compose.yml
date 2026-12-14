@@ -1,0 +1,35 @@
+# One command runs the backend and the dashboard:
+#   docker compose up --build
+# Backend:   http://localhost:8000/docs
+# Dashboard: http://localhost:8501
+#
+# Secrets come from backend/.env (never committed). Copy backend/.env.example first.
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file: backend/.env
+    environment:
+      DB_URL: sqlite:////db/shadow_ai.db        # the database lives in a named volume
+      CATALOG_PATH: /app/data/ai_catalog.json
+    ports:
+      - "127.0.0.1:8000:8000"                   # only reachable from this laptop
+    volumes:
+      - backend-db:/db
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: dashboard/Dockerfile
+    environment:
+      API_BASE: http://backend:8000             # inside Docker, the backend is called "backend"
+    ports:
+      - "127.0.0.1:8501:8501"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  backend-db:

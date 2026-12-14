@@ -1,0 +1,859 @@
+[
+  {
+    "id": 12,
+    "timestamp": "2026-12-08T08:17:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-6c031199",
+    "ai_tool": "perplexity.ai",
+    "tool_status": "unapproved",
+    "categories": [
+      "CREDIT_CARD",
+      "SOURCE_CODE"
+    ],
+    "sensitivity_score": 0.81,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 15,
+    "timestamp": "2026-12-08T08:01:00Z",
+    "user_id": "8b8148f6...",
+    "device_id": "dev-392456de",
+    "ai_tool": "gemini.google.com",
+    "tool_status": "approved",
+    "categories": [
+      "CREDIT_CARD",
+      "PAN"
+    ],
+    "sensitivity_score": 0.9,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 26,
+    "timestamp": "2026-12-08T07:36:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-a3b1799d",
+    "ai_tool": "perplexity.ai",
+    "tool_status": "unapproved",
+    "categories": [
+      "EMAIL"
+    ],
+    "sensitivity_score": 0.97,
+    "action": "warned",
+    "reason_code": null
+  },
+  {
+    "id": 4,
+    "timestamp": "2026-12-08T06:11:00Z",
+    "user_id": "8b8148f6...",
+    "device_id": "dev-392456de",
+    "ai_tool": "deepseek.com",
+    "tool_status": "unapproved",
+    "categories": [
+      "EMAIL"
+    ],
+    "sensitivity_score": 0.97,
+    "action": "warned",
+    "reason_code": null
+  },
+  {
+    "id": 20,
+    "timestamp": "2026-12-08T04:56:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-6c031199",
+    "ai_tool": "chatgpt.com",
+    "tool_status": "approved",
+    "categories": [
+      "AADHAAR",
+      "PAN"
+    ],
+    "sensitivity_score": 0.46,
+    "action": "overridden",
+    "reason_code": "other"
+  },
+  {
+    "id": 55,
+    "timestamp": "2026-12-06T09:03:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-a3b1799d",
+    "ai_tool": "gemini.google.com",
+    "tool_status": "approved",
+    "categories": [
+      "EMAIL",
+      "PHONE_IN"
+    ],
+    "sensitivity_score": 0.83,
+    "action": "warned",
+    "reason_code": null
+  },
+  {
+    "id": 50,
+    "timestamp": "2026-12-06T05:35:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-6c031199",
+    "ai_tool": "gemini.google.com",
+    "tool_status": "approved",
+    "categories": [
+      "PHONE_IN"
+    ],
+    "sensitivity_score": 0.87,
+    "action": "warned",
+    "reason_code": null
+  },
+  {
+    "id": 1,
+    "timestamp": "2026-12-06T03:39:00Z",
+    "user_id": "8b8148f6...",
+    "device_id": "dev-392456de",
+    "ai_tool": "deepseek.com",
+    "tool_status": "unapproved",
+    "categories": [
+      "PAN"
+    ],
+    "sensitivity_score": 0.41,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 13,
+    "timestamp": "2026-12-06T03:00:00Z",
+    "user_id": "8b8148f6...",
+    "device_id": "dev-392456de",
+    "ai_tool": "copilot.microsoft.com",
+    "tool_status": "approved",
+    "categories": [
+      "AADHAAR"
+    ],
+    "sensitivity_score": 0.96,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 10,
+    "timestamp": "2026-12-06T01:29:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-a3b1799d",
+    "ai_tool": "perplexity.ai",
+    "tool_status": "unapproved",
+    "categories": [
+      "AWS_KEY",
+      "PHONE_IN"
+    ],
+    "sensitivity_score": 0.81,
+    "action": "blocked",
+    "reason_code": null
+  },
+  {
+    "id": 6,
+    "timestamp": "2026-12-06T01:14:00Z",
+    "user_id": "37f8a88b...",
+    "device_id": "dev-46685257",
+    "ai_tool": "copilot.microsoft.com",
+    "tool_status": "approved",
+    "categories": [
+      "AADHAAR"
+    ],
+    "sensitivity_score": 0.41,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 56,
+    "timestamp": "2026-12-05T08:31:00Z",
+    "user_id": "37f8a88b...",
+    "device_id": "dev-46685257",
+    "ai_tool": "gemini.google.com",
+    "tool_status": "approved",
+    "categories": [
+      "SOURCE_CODE"
+    ],
+    "sensitivity_score": 0.84,
+    "action": "overridden",
+    "reason_code": "other"
+  },
+  {
+    "id": 41,
+    "timestamp": "2026-12-05T07:09:00Z",
+    "user_id": "37f8a88b...",
+    "device_id": "dev-46685257",
+    "ai_tool": "deepseek.com",
+    "tool_status": "unapproved",
+    "categories": [
+      "AWS_KEY"
+    ],
+    "sensitivity_score": 0.9,
+    "action": "blocked",
+    "reason_code": null
+  },
+  {
+    "id": 40,
+    "timestamp": "2026-12-05T06:18:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-a3b1799d",
+    "ai_tool": "claude.ai",
+    "tool_status": "unapproved",
+    "categories": [
+      "PAN"
+    ],
+    "sensitivity_score": 0.54,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 43,
+    "timestamp": "2026-12-05T06:08:00Z",
+    "user_id": "386ecbe0...",
+    "device_id": "dev-bc8960a9",
+    "ai_tool": "chatgpt.com",
+    "tool_status": "approved",
+    "categories": [
+      "PAN"
+    ],
+    "sensitivity_score": 0.54,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 58,
+    "timestamp": "2026-12-05T05:11:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-6c031199",
+    "ai_tool": "gemini.google.com",
+    "tool_status": "approved",
+    "categories": [
+      "EMAIL",
+      "SOURCE_CODE"
+    ],
+    "sensitivity_score": 0.63,
+    "action": "warned",
+    "reason_code": null
+  },
+  {
+    "id": 36,
+    "timestamp": "2026-12-05T04:47:00Z",
+    "user_id": "8b8148f6...",
+    "device_id": "dev-392456de",
+    "ai_tool": "chatgpt.com",
+    "tool_status": "approved",
+    "categories": [
+      "AWS_KEY",
+      "SOURCE_CODE"
+    ],
+    "sensitivity_score": 0.64,
+    "action": "blocked",
+    "reason_code": null
+  },
+  {
+    "id": 31,
+    "timestamp": "2026-12-05T04:45:00Z",
+    "user_id": "8b8148f6...",
+    "device_id": "dev-392456de",
+    "ai_tool": "chatgpt.com",
+    "tool_status": "approved",
+    "categories": [
+      "OPENAI_KEY"
+    ],
+    "sensitivity_score": 0.57,
+    "action": "blocked",
+    "reason_code": null
+  },
+  {
+    "id": 9,
+    "timestamp": "2026-12-05T01:26:00Z",
+    "user_id": "8b8148f6...",
+    "device_id": "dev-392456de",
+    "ai_tool": "copilot.microsoft.com",
+    "tool_status": "approved",
+    "categories": [
+      "AWS_KEY"
+    ],
+    "sensitivity_score": 0.81,
+    "action": "blocked",
+    "reason_code": null
+  },
+  {
+    "id": 35,
+    "timestamp": "2026-12-04T08:04:00Z",
+    "user_id": "37f8a88b...",
+    "device_id": "dev-46685257",
+    "ai_tool": "copilot.microsoft.com",
+    "tool_status": "approved",
+    "categories": [
+      "OPENAI_KEY",
+      "PAN"
+    ],
+    "sensitivity_score": 0.48,
+    "action": "blocked",
+    "reason_code": null
+  },
+  {
+    "id": 59,
+    "timestamp": "2026-12-04T06:43:00Z",
+    "user_id": "8b8148f6...",
+    "device_id": "dev-392456de",
+    "ai_tool": "gemini.google.com",
+    "tool_status": "approved",
+    "categories": [
+      "SOURCE_CODE"
+    ],
+    "sensitivity_score": 0.52,
+    "action": "overridden",
+    "reason_code": "other"
+  },
+  {
+    "id": 23,
+    "timestamp": "2026-12-03T08:45:00Z",
+    "user_id": "37f8a88b...",
+    "device_id": "dev-46685257",
+    "ai_tool": "chatgpt.com",
+    "tool_status": "approved",
+    "categories": [
+      "AADHAAR",
+      "PAN"
+    ],
+    "sensitivity_score": 0.43,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 2,
+    "timestamp": "2026-12-03T04:22:00Z",
+    "user_id": "8b8148f6...",
+    "device_id": "dev-392456de",
+    "ai_tool": "claude.ai",
+    "tool_status": "unapproved",
+    "categories": [
+      "AADHAAR"
+    ],
+    "sensitivity_score": 0.85,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 22,
+    "timestamp": "2026-12-03T03:34:00Z",
+    "user_id": "386ecbe0...",
+    "device_id": "dev-bc8960a9",
+    "ai_tool": "gemini.google.com",
+    "tool_status": "approved",
+    "categories": [
+      "AADHAAR"
+    ],
+    "sensitivity_score": 0.89,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 11,
+    "timestamp": "2026-12-02T08:36:00Z",
+    "user_id": "386ecbe0...",
+    "device_id": "dev-bc8960a9",
+    "ai_tool": "chatgpt.com",
+    "tool_status": "approved",
+    "categories": [
+      "AWS_KEY"
+    ],
+    "sensitivity_score": 0.71,
+    "action": "blocked",
+    "reason_code": null
+  },
+  {
+    "id": 3,
+    "timestamp": "2026-12-02T08:25:00Z",
+    "user_id": "8b8148f6...",
+    "device_id": "dev-392456de",
+    "ai_tool": "copilot.microsoft.com",
+    "tool_status": "approved",
+    "categories": [
+      "AADHAAR"
+    ],
+    "sensitivity_score": 0.86,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 42,
+    "timestamp": "2026-12-02T06:43:00Z",
+    "user_id": "37f8a88b...",
+    "device_id": "dev-46685257",
+    "ai_tool": "chatgpt.com",
+    "tool_status": "approved",
+    "categories": [
+      "OPENAI_KEY"
+    ],
+    "sensitivity_score": 0.84,
+    "action": "blocked",
+    "reason_code": null
+  },
+  {
+    "id": 44,
+    "timestamp": "2026-12-02T04:43:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-a3b1799d",
+    "ai_tool": "gemini.google.com",
+    "tool_status": "approved",
+    "categories": [
+      "PAN"
+    ],
+    "sensitivity_score": 0.96,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 49,
+    "timestamp": "2026-12-02T04:35:00Z",
+    "user_id": "8b8148f6...",
+    "device_id": "dev-392456de",
+    "ai_tool": "chatgpt.com",
+    "tool_status": "approved",
+    "categories": [
+      "CREDIT_CARD",
+      "SOURCE_CODE"
+    ],
+    "sensitivity_score": 0.68,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 18,
+    "timestamp": "2026-12-02T04:32:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-6c031199",
+    "ai_tool": "perplexity.ai",
+    "tool_status": "unapproved",
+    "categories": [
+      "EMAIL"
+    ],
+    "sensitivity_score": 0.61,
+    "action": "warned",
+    "reason_code": null
+  },
+  {
+    "id": 54,
+    "timestamp": "2026-12-01T08:31:00Z",
+    "user_id": "386ecbe0...",
+    "device_id": "dev-bc8960a9",
+    "ai_tool": "gemini.google.com",
+    "tool_status": "approved",
+    "categories": [
+      "PAN"
+    ],
+    "sensitivity_score": 0.9,
+    "action": "overridden",
+    "reason_code": "other"
+  },
+  {
+    "id": 24,
+    "timestamp": "2026-12-01T06:05:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-a3b1799d",
+    "ai_tool": "perplexity.ai",
+    "tool_status": "unapproved",
+    "categories": [
+      "PHONE_IN"
+    ],
+    "sensitivity_score": 0.6,
+    "action": "warned",
+    "reason_code": null
+  },
+  {
+    "id": 25,
+    "timestamp": "2026-11-30T09:55:00Z",
+    "user_id": "37f8a88b...",
+    "device_id": "dev-46685257",
+    "ai_tool": "deepseek.com",
+    "tool_status": "unapproved",
+    "categories": [
+      "PAN"
+    ],
+    "sensitivity_score": 0.41,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 28,
+    "timestamp": "2026-11-30T09:13:00Z",
+    "user_id": "8b8148f6...",
+    "device_id": "dev-392456de",
+    "ai_tool": "claude.ai",
+    "tool_status": "unapproved",
+    "categories": [
+      "PAN"
+    ],
+    "sensitivity_score": 0.34,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 29,
+    "timestamp": "2026-11-30T08:06:00Z",
+    "user_id": "37f8a88b...",
+    "device_id": "dev-46685257",
+    "ai_tool": "deepseek.com",
+    "tool_status": "unapproved",
+    "categories": [
+      "AWS_KEY"
+    ],
+    "sensitivity_score": 0.35,
+    "action": "overridden",
+    "reason_code": "business_need"
+  },
+  {
+    "id": 17,
+    "timestamp": "2026-11-30T07:44:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-6c031199",
+    "ai_tool": "deepseek.com",
+    "tool_status": "unapproved",
+    "categories": [
+      "AWS_KEY"
+    ],
+    "sensitivity_score": 0.89,
+    "action": "blocked",
+    "reason_code": null
+  },
+  {
+    "id": 33,
+    "timestamp": "2026-11-30T05:52:00Z",
+    "user_id": "8b8148f6...",
+    "device_id": "dev-392456de",
+    "ai_tool": "deepseek.com",
+    "tool_status": "unapproved",
+    "categories": [
+      "AADHAAR"
+    ],
+    "sensitivity_score": 0.9,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 38,
+    "timestamp": "2026-11-30T03:25:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-a3b1799d",
+    "ai_tool": "gemini.google.com",
+    "tool_status": "approved",
+    "categories": [
+      "AADHAAR",
+      "CREDIT_CARD"
+    ],
+    "sensitivity_score": 0.38,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 16,
+    "timestamp": "2026-11-29T08:55:00Z",
+    "user_id": "386ecbe0...",
+    "device_id": "dev-bc8960a9",
+    "ai_tool": "claude.ai",
+    "tool_status": "unapproved",
+    "categories": [
+      "PAN"
+    ],
+    "sensitivity_score": 0.85,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 30,
+    "timestamp": "2026-11-29T06:23:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-6c031199",
+    "ai_tool": "copilot.microsoft.com",
+    "tool_status": "approved",
+    "categories": [
+      "PHONE_IN"
+    ],
+    "sensitivity_score": 0.33,
+    "action": "warned",
+    "reason_code": null
+  },
+  {
+    "id": 8,
+    "timestamp": "2026-11-29T04:47:00Z",
+    "user_id": "386ecbe0...",
+    "device_id": "dev-bc8960a9",
+    "ai_tool": "perplexity.ai",
+    "tool_status": "unapproved",
+    "categories": [
+      "AADHAAR"
+    ],
+    "sensitivity_score": 0.57,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 51,
+    "timestamp": "2026-11-29T04:31:00Z",
+    "user_id": "386ecbe0...",
+    "device_id": "dev-bc8960a9",
+    "ai_tool": "claude.ai",
+    "tool_status": "unapproved",
+    "categories": [
+      "EMAIL"
+    ],
+    "sensitivity_score": 0.6,
+    "action": "warned",
+    "reason_code": null
+  },
+  {
+    "id": 46,
+    "timestamp": "2026-11-29T03:38:00Z",
+    "user_id": "8b8148f6...",
+    "device_id": "dev-392456de",
+    "ai_tool": "claude.ai",
+    "tool_status": "unapproved",
+    "categories": [
+      "CREDIT_CARD"
+    ],
+    "sensitivity_score": 0.6,
+    "action": "overridden",
+    "reason_code": "other"
+  },
+  {
+    "id": 21,
+    "timestamp": "2026-11-29T02:45:00Z",
+    "user_id": "386ecbe0...",
+    "device_id": "dev-bc8960a9",
+    "ai_tool": "perplexity.ai",
+    "tool_status": "unapproved",
+    "categories": [
+      "AWS_KEY"
+    ],
+    "sensitivity_score": 0.85,
+    "action": "blocked",
+    "reason_code": null
+  },
+  {
+    "id": 39,
+    "timestamp": "2026-11-29T01:51:00Z",
+    "user_id": "386ecbe0...",
+    "device_id": "dev-bc8960a9",
+    "ai_tool": "copilot.microsoft.com",
+    "tool_status": "approved",
+    "categories": [
+      "PAN"
+    ],
+    "sensitivity_score": 0.39,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 19,
+    "timestamp": "2026-11-29T01:46:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-6c031199",
+    "ai_tool": "gemini.google.com",
+    "tool_status": "approved",
+    "categories": [
+      "AADHAAR"
+    ],
+    "sensitivity_score": 0.45,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 57,
+    "timestamp": "2026-11-29T01:33:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-6c031199",
+    "ai_tool": "deepseek.com",
+    "tool_status": "unapproved",
+    "categories": [
+      "OPENAI_KEY",
+      "PHONE_IN"
+    ],
+    "sensitivity_score": 0.6,
+    "action": "blocked",
+    "reason_code": null
+  },
+  {
+    "id": 5,
+    "timestamp": "2026-11-28T04:50:00Z",
+    "user_id": "8b8148f6...",
+    "device_id": "dev-392456de",
+    "ai_tool": "gemini.google.com",
+    "tool_status": "approved",
+    "categories": [
+      "PHONE_IN"
+    ],
+    "sensitivity_score": 0.54,
+    "action": "warned",
+    "reason_code": null
+  },
+  {
+    "id": 48,
+    "timestamp": "2026-11-28T04:21:00Z",
+    "user_id": "8b8148f6...",
+    "device_id": "dev-392456de",
+    "ai_tool": "deepseek.com",
+    "tool_status": "unapproved",
+    "categories": [
+      "AWS_KEY",
+      "EMAIL"
+    ],
+    "sensitivity_score": 0.75,
+    "action": "blocked",
+    "reason_code": null
+  },
+  {
+    "id": 60,
+    "timestamp": "2026-11-27T07:15:00Z",
+    "user_id": "37f8a88b...",
+    "device_id": "dev-46685257",
+    "ai_tool": "chatgpt.com",
+    "tool_status": "approved",
+    "categories": [
+      "AWS_KEY"
+    ],
+    "sensitivity_score": 0.34,
+    "action": "blocked",
+    "reason_code": null
+  },
+  {
+    "id": 47,
+    "timestamp": "2026-11-27T04:00:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-6c031199",
+    "ai_tool": "chatgpt.com",
+    "tool_status": "approved",
+    "categories": [
+      "EMAIL"
+    ],
+    "sensitivity_score": 0.93,
+    "action": "warned",
+    "reason_code": null
+  },
+  {
+    "id": 27,
+    "timestamp": "2026-11-27T01:18:00Z",
+    "user_id": "386ecbe0...",
+    "device_id": "dev-bc8960a9",
+    "ai_tool": "claude.ai",
+    "tool_status": "unapproved",
+    "categories": [
+      "CREDIT_CARD"
+    ],
+    "sensitivity_score": 0.41,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 32,
+    "timestamp": "2026-11-26T09:00:00Z",
+    "user_id": "386ecbe0...",
+    "device_id": "dev-bc8960a9",
+    "ai_tool": "copilot.microsoft.com",
+    "tool_status": "approved",
+    "categories": [
+      "CREDIT_CARD",
+      "EMAIL"
+    ],
+    "sensitivity_score": 0.72,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 52,
+    "timestamp": "2026-11-26T07:18:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-a3b1799d",
+    "ai_tool": "gemini.google.com",
+    "tool_status": "approved",
+    "categories": [
+      "PHONE_IN",
+      "SOURCE_CODE"
+    ],
+    "sensitivity_score": 0.49,
+    "action": "warned",
+    "reason_code": null
+  },
+  {
+    "id": 53,
+    "timestamp": "2026-11-26T06:17:00Z",
+    "user_id": "8b8148f6...",
+    "device_id": "dev-392456de",
+    "ai_tool": "copilot.microsoft.com",
+    "tool_status": "approved",
+    "categories": [
+      "OPENAI_KEY",
+      "PAN"
+    ],
+    "sensitivity_score": 0.45,
+    "action": "blocked",
+    "reason_code": null
+  },
+  {
+    "id": 7,
+    "timestamp": "2026-11-25T09:46:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-a3b1799d",
+    "ai_tool": "perplexity.ai",
+    "tool_status": "unapproved",
+    "categories": [
+      "EMAIL"
+    ],
+    "sensitivity_score": 0.85,
+    "action": "warned",
+    "reason_code": null
+  },
+  {
+    "id": 37,
+    "timestamp": "2026-11-25T05:58:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-a3b1799d",
+    "ai_tool": "claude.ai",
+    "tool_status": "unapproved",
+    "categories": [
+      "AADHAAR"
+    ],
+    "sensitivity_score": 0.53,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 45,
+    "timestamp": "2026-11-25T01:39:00Z",
+    "user_id": "07a0ca6e...",
+    "device_id": "dev-a3b1799d",
+    "ai_tool": "claude.ai",
+    "tool_status": "unapproved",
+    "categories": [
+      "PHONE_IN"
+    ],
+    "sensitivity_score": 0.38,
+    "action": "warned",
+    "reason_code": null
+  },
+  {
+    "id": 14,
+    "timestamp": "2026-11-25T01:22:00Z",
+    "user_id": "37f8a88b...",
+    "device_id": "dev-46685257",
+    "ai_tool": "gemini.google.com",
+    "tool_status": "approved",
+    "categories": [
+      "AADHAAR",
+      "PHONE_IN"
+    ],
+    "sensitivity_score": 0.4,
+    "action": "redacted",
+    "reason_code": null
+  },
+  {
+    "id": 34,
+    "timestamp": "2026-11-25T01:15:00Z",
+    "user_id": "8b8148f6...",
+    "device_id": "dev-392456de",
+    "ai_tool": "gemini.google.com",
+    "tool_status": "approved",
+    "categories": [
+      "CREDIT_CARD"
+    ],
+    "sensitivity_score": 0.72,
+    "action": "redacted",
+    "reason_code": null
+  }
+]

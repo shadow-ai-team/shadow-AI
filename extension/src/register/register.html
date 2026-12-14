@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Shadow AI Guard - Register this device</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 480px; margin: 48px auto; color: #1f2933; }
+    label { display: block; margin-top: 14px; font-weight: 600; }
+    input { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box; }
+    button { margin-top: 18px; padding: 9px 18px; font-weight: 600; cursor: pointer; }
+    .note { color: #52606d; font-size: 14px; }
+    #status { margin-top: 18px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Register this device</h1>
+  <p class="note">Your work email is turned into an anonymous ID on the server and is not stored.
+     Prompts you type never leave this browser; only metadata (tool, category, action, time) is sent.</p>
+  <label for="email">Work email</label>
+  <input id="email" type="email" placeholder="demo.user@company.test">
+  <label for="code">Enrolment code (if your admin gave you one)</label>
+  <input id="code" type="text">
+  <button id="go">Register</button>
+  <div id="status"></div>
+  <script src="register.js"></script>
+</body>
+</html>

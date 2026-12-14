@@ -1,0 +1,95 @@
+{
+  "total_incidents": 60,
+  "by_action": {
+    "redacted": 26,
+    "warned": 14,
+    "overridden": 6,
+    "blocked": 14
+  },
+  "by_category": {
+    "CREDIT_CARD": 8,
+    "SOURCE_CODE": 7,
+    "PAN": 14,
+    "EMAIL": 10,
+    "AADHAAR": 13,
+    "PHONE_IN": 10,
+    "AWS_KEY": 10,
+    "OPENAI_KEY": 5
+  },
+  "by_day": [
+    {
+      "day": "2026-11-25",
+      "incidents": 5
+    },
+    {
+      "day": "2026-11-26",
+      "incidents": 3
+    },
+    {
+      "day": "2026-11-27",
+      "incidents": 3
+    },
+    {
+      "day": "2026-11-28",
+      "incidents": 2
+    },
+    {
+      "day": "2026-11-29",
+      "incidents": 9
+    },
+    {
+      "day": "2026-11-30",
+      "incidents": 6
+    },
+    {
+      "day": "2026-12-01",
+      "incidents": 2
+    },
+    {
+      "day": "2026-12-02",
+      "incidents": 6
+    },
+    {
+      "day": "2026-12-03",
+      "incidents": 3
+    },
+    {
+      "day": "2026-12-04",
+      "incidents": 2
+    },
+    {
+      "day": "2026-12-05",
+      "incidents": 8
+    },
+    {
+      "day": "2026-12-06",
+      "incidents": 6
+    },
+    {
+      "day": "2026-12-08",
+      "incidents": 5
+    }
+  ],
+  "top_tools": [
+    {
+      "ai_tool": "gemini.google.com",
+      "incidents": 15
+    },
+    {
+      "ai_tool": "chatgpt.com",
+      "incidents": 10
+    },
+    {
+      "ai_tool": "deepseek.com",
+      "incidents": 9
+    },
+    {
+      "ai_tool": "copilot.microsoft.com",
+      "incidents": 9
+    },
+    {
+      "ai_tool": "claude.ai",
+      "incidents": 9
+    }
+  ]
+}
