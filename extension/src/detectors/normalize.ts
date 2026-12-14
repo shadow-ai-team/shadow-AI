@@ -6,6 +6,16 @@ export interface Normalized {
   ends: number[];    // ends[i]   = where text[i] ends in the ORIGINAL (exclusive)
 }
 
+export interface NormalizeOptions {
+  // true (default): join digits split by up to 2 spaces . - / _ ( )
+  // "loose": also across new lines and tabs, up to 4 separators in a row
+  // false: do not join digits (used for secrets and code)
+  joinDigits?: boolean | "loose";
+  // true: also remove - and . inside words, and spaces between single letters/digits
+  // ("KHV-PR-1251-L" -> "KHVPR1251L", "C O N F I D E N T I A L" -> "CONFIDENTIAL")
+  compact?: boolean;
+}
+
 // Invisible characters people use to hide data from regex
 const ZERO_WIDTH = new Set([
   "\u200B", // zero-width space
@@ -42,7 +52,6 @@ const DIGIT_ZEROS = [
   0x0d66, // Malayalam
 ];
 
-// "५" -> "5", anything else unchanged
 function toAsciiDigit(c: string): string {
   const cp = c.codePointAt(0)!;
   for (const zero of DIGIT_ZEROS) {
@@ -59,71 +68,96 @@ function decodePercent(s: string): string | null {
   return code >= 0x20 && code <= 0x7e ? String.fromCharCode(code) : null;
 }
 
-// Characters removed when they sit between two digits: "1234 5678" -> "12345678"
-const DIGIT_SEPARATORS = new Set([" ", ".", "-", "/", "_"]);
-// Up to this many separators in a row are removed ("4111  1111" -> "41111111")
-const MAX_SEPARATOR_RUN = 2;
+// Separators removed between digits
+const DIGIT_SEPARATORS = new Set([" ", ".", "-", "/", "_", "(", ")"]);
+const LOOSE_SEPARATORS = new Set([...DIGIT_SEPARATORS, "\n", "\r", "\t"]);
 
 function isDigit(c: string | undefined): boolean {
   return c !== undefined && c >= "0" && c <= "9";
 }
+function isAlnum(c: string | undefined): boolean {
+  return c !== undefined && /[A-Za-z0-9]/.test(c);
+}
 
-export function normalize(input: string, options: { joinDigits?: boolean } = {}): Normalized {
-  const joinDigits = options.joinDigits ?? true;
+// Characters plus where each came from in the original text
+interface Chars { chars: string[]; starts: number[]; ends: number[] }
 
-  // ---- Pass 1: %-decoding, NFKC, remove zero-width, map look-alikes and other digits ----
-  const chars: string[] = [];
-  const s1: number[] = [];
-  const e1: number[] = [];
+function keep(out: Chars, from: Chars, k: number) {
+  out.chars.push(from.chars[k]);
+  out.starts.push(from.starts[k]);
+  out.ends.push(from.ends[k]);
+}
 
+// Pass 1: %-decoding, NFKC, remove zero-width, map look-alikes and other digits
+function cleanCharacters(input: string): Chars {
+  const out: Chars = { chars: [], starts: [], ends: [] };
   for (let i = 0; i < input.length; ) {
-    // URL-encoded character, e.g. "%40" -> "@" (points back to all 3 original characters)
     const decoded = input[i] === "%" ? decodePercent(input.slice(i, i + 3)) : null;
     if (decoded) {
-      chars.push(decoded);
-      s1.push(i);
-      e1.push(i + 3);
+      out.chars.push(decoded);
+      out.starts.push(i);
+      out.ends.push(i + 3);
       i += 3;
       continue;
     }
-
     const ch = String.fromCodePoint(input.codePointAt(i)!);
-    const next = i + ch.length; // emojis take 2 positions, most chars take 1
-
+    const next = i + ch.length;
     if (!ZERO_WIDTH.has(ch)) {
-      // NFKC turns fancy forms into plain ones, e.g. full-width "１" -> "1"
-      let out = ch.normalize("NFKC");
-      out = Array.from(out, (c) => toAsciiDigit(LOOKALIKES[c] ?? c)).join("");
-      for (const unit of out.split("")) {
-        chars.push(unit);
-        s1.push(i);
-        e1.push(next);
+      let mapped = ch.normalize("NFKC");
+      mapped = Array.from(mapped, (c) => toAsciiDigit(LOOKALIKES[c] ?? c)).join("");
+      for (const unit of mapped.split("")) {
+        out.chars.push(unit);
+        out.starts.push(i);
+        out.ends.push(next);
       }
     }
     i = next;
   }
+  return out;
+}
 
-  // ---- Pass 2: join digits split by up to 2 spaces, dots, dashes, slashes or underscores ----
-  const text: string[] = [];
-  const starts: number[] = [];
-  const ends: number[] = [];
+// Compact: remove - and . inside words, and spaces between single letters/digits
+function compactPass(a: Chars): Chars {
+  const out: Chars = { chars: [], starts: [], ends: [] };
+  const c = a.chars;
+  for (let k = 0; k < c.length; k++) {
+    const ch = c[k];
+    const insideWord = (ch === "-" || ch === ".") && isAlnum(c[k - 1]) && isAlnum(c[k + 1]);
+    const betweenSingles =
+      ch === " " && isAlnum(c[k - 1]) && isAlnum(c[k + 1]) && !isAlnum(c[k - 2]) && !isAlnum(c[k + 2]);
+    if (insideWord || betweenSingles) continue;
+    keep(out, a, k);
+  }
+  return out;
+}
 
-  for (let k = 0; k < chars.length; k++) {
-    if (joinDigits && DIGIT_SEPARATORS.has(chars[k]) && isDigit(chars[k - 1])) {
-      // How many separators in a row start here? (stop counting after 3)
+// Join digits split by short runs of separators: "1234 5678" -> "12345678"
+function joinDigitsPass(a: Chars, separators: Set<string>, maxRun: number): Chars {
+  const out: Chars = { chars: [], starts: [], ends: [] };
+  const c = a.chars;
+  for (let k = 0; k < c.length; k++) {
+    if (separators.has(c[k]) && isDigit(c[k - 1])) {
       let j = k;
-      while (j < chars.length && j - k <= MAX_SEPARATOR_RUN && DIGIT_SEPARATORS.has(chars[j])) j++;
-      if (j - k <= MAX_SEPARATOR_RUN && isDigit(chars[j])) {
+      while (j < c.length && j - k <= maxRun && separators.has(c[j])) j++;
+      if (j - k <= maxRun && isDigit(c[j])) {
         k = j - 1; // skip the whole run of separators
         continue;
       }
     }
-    text.push(chars[k]);
-    starts.push(s1[k]);
-    ends.push(e1[k]);
+    keep(out, a, k);
   }
+  return out;
+}
 
-  return { text: text.join(""), starts, ends };
+export function normalize(input: string, options: NormalizeOptions = {}): Normalized {
+  let a = cleanCharacters(input);
+  if (options.compact) a = compactPass(a);
+
+  const mode = options.joinDigits ?? true;
+  if (mode === "loose") a = joinDigitsPass(a, LOOSE_SEPARATORS, 4);
+  else if (mode) a = joinDigitsPass(a, DIGIT_SEPARATORS, 2);
+
+  return { text: a.chars.join(""), starts: a.starts, ends: a.ends };
 }
 
 // Used by the --no-normalize option: the text stays exactly as it is.
