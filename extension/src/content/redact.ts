@@ -9,7 +9,8 @@ export interface Redacted {
 export function redactText(
   text: string,
   matches: Match[],
-  shouldRedact: (category: string) => boolean
+  shouldRedact: (category: string) => boolean,
+  existing: Map<string, string> = new Map() // placeholders already used in this chat
 ): Redacted {
   // Pick the matches to replace, in reading order, skipping any overlap
   const chosen: Match[] = [];
@@ -20,9 +21,17 @@ export function redactText(
     lastEnd = m.end;
   }
 
-  // Give each one a placeholder; the same value gets the same placeholder
+  // Continue numbering from what this chat already used, and reuse old placeholders
   const counters = new Map<string, number>();
   const byValue = new Map<string, string>();
+  for (const [label, value] of existing) {
+    const parts = /^\[([A-Z_]+)_(\d+)\]$/.exec(label);
+    if (!parts) continue;
+    const category = parts[1];
+    counters.set(category, Math.max(counters.get(category) ?? 0, Number(parts[2])));
+    byValue.set(`${category}|${value}`, label);
+  }
+
   const placeholders = new Map<string, string>();
   const labels = chosen.map((m) => {
     const value = text.slice(m.start, m.end);
@@ -33,8 +42,8 @@ export function redactText(
       counters.set(m.category, n);
       label = `[${m.category}_${n}]`;
       byValue.set(key, label);
-      placeholders.set(label, value);
     }
+    placeholders.set(label, value);
     return label;
   });
 
@@ -52,4 +61,11 @@ export function mask(value: string): string {
   if (v.includes("\n") || v.length > 40) return `(${v.length} characters hidden)`;
   if (v.length <= 4) return "•".repeat(v.length);
   return v.slice(0, 2) + "•".repeat(Math.min(v.length - 4, 8)) + v.slice(-2);
+}
+
+// "[PAN_1]" -> the real value, using the in-memory map. Unknown placeholders stay as they are.
+const PLACEHOLDER = /\[[A-Z_]+_\d+\]/g;
+
+export function restorePlaceholders(text: string, vault: Map<string, string>): string {
+  return text.replace(PLACEHOLDER, (p) => vault.get(p) ?? p);
 }

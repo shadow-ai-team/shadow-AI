@@ -26,27 +26,74 @@ const LOOKALIKES: Record<string, string> = {
   "ο": "o",
 };
 
+// Where "0" starts in other number systems. Each has 0-9 in a row.
+// (Full-width digits like "１" are already handled by NFKC.)
+const DIGIT_ZEROS = [
+  0x0660, // Arabic-Indic
+  0x06f0, // Extended Arabic-Indic
+  0x0966, // Devanagari (Hindi, Marathi...)
+  0x09e6, // Bengali
+  0x0a66, // Gurmukhi (Punjabi)
+  0x0ae6, // Gujarati
+  0x0b66, // Odia
+  0x0be6, // Tamil
+  0x0c66, // Telugu
+  0x0ce6, // Kannada
+  0x0d66, // Malayalam
+];
+
+// "५" -> "5", anything else unchanged
+function toAsciiDigit(c: string): string {
+  const cp = c.codePointAt(0)!;
+  for (const zero of DIGIT_ZEROS) {
+    if (cp >= zero && cp <= zero + 9) return String(cp - zero);
+  }
+  return c;
+}
+
+// "%40" -> "@". Only normal printable characters are decoded.
+const PERCENT = /^%[0-9A-Fa-f]{2}$/;
+function decodePercent(s: string): string | null {
+  if (!PERCENT.test(s)) return null;
+  const code = parseInt(s.slice(1), 16);
+  return code >= 0x20 && code <= 0x7e ? String.fromCharCode(code) : null;
+}
+
 // Characters removed when they sit between two digits: "1234 5678" -> "12345678"
-const DIGIT_SEPARATORS = new Set([" ", ".", "-"]);
+const DIGIT_SEPARATORS = new Set([" ", ".", "-", "/", "_"]);
+// Up to this many separators in a row are removed ("4111  1111" -> "41111111")
+const MAX_SEPARATOR_RUN = 2;
 
 function isDigit(c: string | undefined): boolean {
   return c !== undefined && c >= "0" && c <= "9";
 }
 
 export function normalize(input: string, options: { joinDigits?: boolean } = {}): Normalized {
-  const joinDigits = options.joinDigits ?? true;  // ---- Pass 1: NFKC, remove zero-width characters, map look-alikes ----
+  const joinDigits = options.joinDigits ?? true;
+
+  // ---- Pass 1: %-decoding, NFKC, remove zero-width, map look-alikes and other digits ----
   const chars: string[] = [];
   const s1: number[] = [];
   const e1: number[] = [];
 
   for (let i = 0; i < input.length; ) {
+    // URL-encoded character, e.g. "%40" -> "@" (points back to all 3 original characters)
+    const decoded = input[i] === "%" ? decodePercent(input.slice(i, i + 3)) : null;
+    if (decoded) {
+      chars.push(decoded);
+      s1.push(i);
+      e1.push(i + 3);
+      i += 3;
+      continue;
+    }
+
     const ch = String.fromCodePoint(input.codePointAt(i)!);
     const next = i + ch.length; // emojis take 2 positions, most chars take 1
 
     if (!ZERO_WIDTH.has(ch)) {
       // NFKC turns fancy forms into plain ones, e.g. full-width "１" -> "1"
       let out = ch.normalize("NFKC");
-      out = Array.from(out, (c) => LOOKALIKES[c] ?? c).join("");
+      out = Array.from(out, (c) => toAsciiDigit(LOOKALIKES[c] ?? c)).join("");
       for (const unit of out.split("")) {
         chars.push(unit);
         s1.push(i);
@@ -56,17 +103,22 @@ export function normalize(input: string, options: { joinDigits?: boolean } = {})
     i = next;
   }
 
-  // ---- Pass 2: join digits split by a single space, dot or dash ----
+  // ---- Pass 2: join digits split by up to 2 spaces, dots, dashes, slashes or underscores ----
   const text: string[] = [];
   const starts: number[] = [];
   const ends: number[] = [];
 
   for (let k = 0; k < chars.length; k++) {
-    const c = chars[k];
-    if (joinDigits && DIGIT_SEPARATORS.has(c) && isDigit(chars[k - 1]) && isDigit(chars[k + 1])) {
-      continue; // skip the separator
+    if (joinDigits && DIGIT_SEPARATORS.has(chars[k]) && isDigit(chars[k - 1])) {
+      // How many separators in a row start here? (stop counting after 3)
+      let j = k;
+      while (j < chars.length && j - k <= MAX_SEPARATOR_RUN && DIGIT_SEPARATORS.has(chars[j])) j++;
+      if (j - k <= MAX_SEPARATOR_RUN && isDigit(chars[j])) {
+        k = j - 1; // skip the whole run of separators
+        continue;
+      }
     }
-    text.push(c);
+    text.push(chars[k]);
     starts.push(s1[k]);
     ends.push(e1[k]);
   }
@@ -74,7 +126,7 @@ export function normalize(input: string, options: { joinDigits?: boolean } = {})
   return { text: text.join(""), starts, ends };
 }
 
-// Used by the --no-normalize option (Day 4): the text stays exactly as it is.
+// Used by the --no-normalize option: the text stays exactly as it is.
 export function noNormalize(input: string): Normalized {
   const starts: number[] = [];
   const ends: number[] = [];

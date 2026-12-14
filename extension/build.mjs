@@ -23,6 +23,15 @@ await esbuild.build({
   outfile: "dist/background.js",
 });
 
+// Options page (Sweethe's code)
+await esbuild.build({
+  entryPoints: ["src/options/index.ts"],
+  bundle: true,
+  format: "iife",
+  target: "chrome120",
+  outfile: "dist/options.js",
+});
+
 // Registration page script (Jhanavi's code)
 await esbuild.build({
   entryPoints: ["src/register/register.ts"],
