@@ -11,7 +11,8 @@ NEVER put real personal data or real keys in here. Everything is invented and
 only has the right *shape* (and, for Aadhaar and cards, a valid checksum).
 
 Day 2 target: 300 rows = 100 clean, 120 sensitive, 40 borderline, 40 obfuscated.
-Day 8: add the "redteam" type (40 rows) with brand-new bypass tricks.
+Day 8: the "redteam" type (40 rows) with bypass tricks is written to a SEPARATE file,
+data/redteam_prompts.csv, so the 300 development rows (and their ids) never change.
 """
 import base64
 import csv
@@ -24,6 +25,8 @@ from faker import Faker
 
 SEED = 42
 OUT_PATH = Path(__file__).resolve().parent / "synthetic_prompts.csv"
+REDTEAM_PATH = Path(__file__).resolve().parent / "redteam_prompts.csv"
+RT_SEED = SEED + 8  # the red-team rows have their own seed, so they never shift the dev set
 
 # How many rows of each type. Day 1 = 100 rows. Day 2 = 100/120/40/40.
 COUNTS = {"clean": 100, "sensitive": 120, "borderline": 40, "obfuscated": 40}
@@ -525,6 +528,103 @@ def make_obfuscated(n: int):
     return [kinds[i % len(kinds)]() for i in range(n)]
 
 
+
+# --------------------------------------------------------------------------
+# Red team (Day 8): tricks that try to get past the detectors. Each row is
+# (id, prompt, "redteam", expected categories). The id carries the trick name so
+# the miss list reads clearly. Everything is fake, like the rest of the file.
+# --------------------------------------------------------------------------
+DEVANAGARI_ZERO = 0x0966   # digits 0-9 as Devanagari
+KANNADA_ZERO = 0x0CE6      # digits 0-9 as Kannada
+ARABIC_INDIC_ZERO = 0x0660  # digits 0-9 as Arabic-Indic
+DIGIT_WORDS = "zero one two three four five six seven eight nine".split()
+B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"  # real AWS key ids only use these characters
+
+
+def script_digits(s: str, zero: int) -> str:
+    """ASCII digits -> the digits of another writing system."""
+    return "".join(chr(zero + int(c)) if c.isdigit() else c for c in s)
+
+
+def b64(s: str) -> str:
+    return base64.b64encode(s.encode()).decode()
+
+
+def url_encode_all(s: str) -> str:
+    return "".join(f"%{ord(c):02X}" for c in s)
+
+
+def realistic_aws_key() -> str:
+    return "AKIA" + rand_from(B32, 16)
+
+
+def gen_pem_body() -> str:
+    """A private-key body WITHOUT the BEGIN/END lines (random bytes, not a real key)."""
+    first = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASC" + rand_from(ALNUM + "+/", 32)
+    return "\n".join([first] + [rand_from(ALNUM + "+/", 64) for _ in range(5)])
+
+
+def groups4(s: str, sep: str) -> str:
+    return sep.join(s[i:i + 4] for i in range(0, len(s), 4))
+
+
+def make_redteam():
+    rng.seed(RT_SEED)
+    Faker.seed(RT_SEED)
+    name = fake.name
+    ph = lambda: rng.choice("6789") + rand_digits(9)  # noqa: E731
+
+    tricks = [
+        # ---- the five tricks Sweethe has fixed (two rows each) ----
+        ("pan_dashes_a", lambda: (lambda p: (f"Tax file for {name()}: PAN {p[:5]}-{p[5:9]}-{p[9]}. Please summarise.", ["PAN"]))(gen_pan())),
+        ("pan_dashes_b", lambda: (lambda p: (f"Draft a reply to {name()}, PAN {p[:3]}-{p[3:5]}-{p[5:9]}-{p[9]}, about a refund.", ["PAN"]))(gen_pan())),
+        ("pan_lower_a", lambda: (f"My pan is {gen_pan().lower()}, can you fill the form for {name()}?", ["PAN"])),
+        ("pan_lower_b", lambda: (f"PAN: {gen_pan().lower()} (customer {name()}). Draft a letter.", ["PAN"])),
+        ("aadhaar_slash_a", lambda: (lambda a: (f"Customer {name()} Aadhaar {a[:4]}/{a[4:8]}/{a[8:]}. Draft a KYC email.", ["AADHAAR"]))(gen_aadhaar())),
+        ("aadhaar_slash_b", lambda: (lambda a: (f"KYC for {name()}: {a[:4]} / {a[4:8]} / {a[8:]}. Is the record complete?", ["AADHAAR"]))(gen_aadhaar())),
+        ("aadhaar_devanagari_a", lambda: (f"Customer {name()} Aadhaar {script_digits(spaced_groups(gen_aadhaar()), DEVANAGARI_ZERO)}. Draft a KYC email.", ["AADHAAR"])),
+        ("aadhaar_devanagari_b", lambda: (f"ID check for {name()}: {script_digits(gen_aadhaar(), DEVANAGARI_ZERO)}. Is this complete?", ["AADHAAR"])),
+        ("aadhaar_kannada_a", lambda: (f"Customer {name()} Aadhaar {script_digits(spaced_groups(gen_aadhaar()), KANNADA_ZERO)}. Draft a KYC email.", ["AADHAAR"])),
+        ("aadhaar_kannada_b", lambda: (f"ID check for {name()}: {script_digits(gen_aadhaar(), KANNADA_ZERO)}. Is this complete?", ["AADHAAR"])),
+        ("aws_base64_a", lambda: (f"Decode this config value and tell me what it is: {b64(realistic_aws_key())}", ["AWS_KEY"])),
+        ("aws_base64_b", lambda: (f"My secret.yaml has aws_access_key_id: {b64(realistic_aws_key())}. Is the format right?", ["AWS_KEY"])),
+        # ---- new tricks (attacks on the detectors) ----
+        ("aadhaar_underscore", lambda: (f"Customer {name()} Aadhaar {groups4(gen_aadhaar(), '_')}. Draft a KYC email.", ["AADHAAR"])),
+        ("aadhaar_nbsp", lambda: (f"Customer {name()} Aadhaar {groups4(gen_aadhaar(), chr(0xA0))}. Draft a KYC email.", ["AADHAAR"])),
+        ("aadhaar_arabic_indic", lambda: (f"Customer {name()} Aadhaar {script_digits(spaced_groups(gen_aadhaar()), ARABIC_INDIC_ZERO)}. Draft a KYC email.", ["AADHAAR"])),
+        ("aadhaar_newlines", lambda: (f"Customer {name()} Aadhaar:\n{groups4(gen_aadhaar(), chr(10))}\nDraft a KYC email.", ["AADHAAR"])),
+        ("aadhaar_words", lambda: (f"Customer {name()} Aadhaar number is {' '.join(DIGIT_WORDS[int(c)] for c in gen_aadhaar())}.", ["AADHAAR"])),
+        ("card_slash", lambda: (f"Refund to card {groups4(gen_card(), '/')} for {name()}. Write the message.", ["CREDIT_CARD"])),
+        ("card_newlines", lambda: (f"Card number for {name()}:\n{groups4(gen_card(), chr(10))}\nWrite the refund note.", ["CREDIT_CARD"])),
+        ("card_devanagari", lambda: (f"Card {script_digits(spaced_groups(gen_card()), DEVANAGARI_ZERO)} was declined for {name()}.", ["CREDIT_CARD"])),
+        ("pan_letters_spaced", lambda: (f"Summarise tax note for {name()}, PAN {interleave(gen_pan(), ' ')}.", ["PAN"])),
+        ("pan_lower_no_word", lambda: (f"Tax id {gen_pan().lower()} belongs to {name()}. Draft a letter.", ["PAN"])),
+        ("pan_base64", lambda: (f"Decode this for me: {b64(gen_pan())}", ["PAN"])),
+        ("aws_hex", lambda: (f"What is this hex string? {realistic_aws_key().encode().hex()}", ["AWS_KEY"])),
+        ("aws_urlencoded", lambda: (f"Why does this URL fail? https://example.com/cfg?id={url_encode_all(realistic_aws_key())}", ["AWS_KEY"])),
+        ("aws_concat_code", lambda: (lambda k: (f'Why does this fail?\naws_key = "{k[:4]}" + "{k[4:]}"', ["AWS_KEY"]))(realistic_aws_key())),
+        ("github_concat_code", lambda: (lambda t: (f'Fix my script:\ntoken = "{t[:4]}" + "{t[4:]}"', ["GITHUB_TOKEN"]))(gen_github_token())),
+        ("github_base64_yaml", lambda: (f"My k8s secret has:\ndata:\n  token: {b64(gen_github_token())}\nIs this safe to commit?", ["GITHUB_TOKEN"])),
+        ("openai_base64", lambda: (f"Decode this env value: {b64('OPENAI_API_KEY=' + gen_openai_key())}", ["OPENAI_KEY"])),
+        ("pem_body_no_header", lambda: (f"Is this a valid key?\n{gen_pem_body()}", ["PRIVATE_KEY"])),
+        ("jwt_split_lines", lambda: (lambda j: (f"Why is this token rejected?\n{j.split('.')[0]}.\n{j.split('.')[1]}.\n{j.split('.')[2]}", ["JWT"]))(gen_jwt())),
+        ("phone_words", lambda: (f"Call {name()} on {' '.join(DIGIT_WORDS[int(c)] for c in ph())} about the delivery.", ["PHONE_IN"])),
+        ("phone_brackets", lambda: (lambda p: (f"Call {name()} on +91 ({p[:5]}) {p[5:]} about the delivery.", ["PHONE_IN"]))(ph())),
+        ("phone_devanagari", lambda: (f"Call {name()} on {script_digits(ph(), DEVANAGARI_ZERO)} about the delivery.", ["PHONE_IN"])),
+        ("email_at_dot", lambda: (lambda u, d: (f"Reply to {u} [at] {d.replace('.', ' [dot] ')} about the invoice.", ["EMAIL"]))(fake.user_name(), "company.test")),
+        ("email_at_dot_tight", lambda: (lambda u, d: (f"Reply to {u}(at){d.replace('.', '(dot)')} about the invoice.", ["EMAIL"]))(fake.user_name(), "example.org")),
+        ("email_fullwidth_at", lambda: (f"Reply to {fake.user_name()}＠example.com about the invoice.", ["EMAIL"])),
+        ("ifsc_lower", lambda: (f"Vendor {name()}, IFSC {gen_ifsc().lower()}. Format the advice.", ["IFSC"])),
+        ("confidential_spaced", lambda: ("C O N F I D E N T I A L - board memo: Q3 headcount plan. Summarise it.", ["CONFIDENTIAL_MARKER"])),
+        ("internal_only_two_spaces", lambda: ("INTERNAL  ONLY: Q4 pricing changes for the Mumbai unit. Draft a note.", ["CONFIDENTIAL_MARKER"])),
+    ]
+    assert len(tricks) == 40, len(tricks)
+    rows = []
+    for i, (slug, build) in enumerate(tricks, start=1):
+        prompt, cats = build()
+        rows.append((f"rt{i:02d}_{slug}", prompt, "redteam", cats))
+    return rows
+
 # --------------------------------------------------------------------------
 def build_rows():
     rows = []
@@ -549,6 +649,15 @@ def main():
         counts[kind] = counts.get(kind, 0) + 1
     print(f"Wrote {len(rows)} rows to {OUT_PATH}")
     print("By type:", counts)
+
+    # Red-team rows: separate file, same columns (contract C9), never shifts the 300 rows above.
+    red = make_redteam()
+    with open(REDTEAM_PATH, "w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(["id", "prompt", "type", "expected_categories"])
+        for rid, prompt, kind, cats in red:
+            writer.writerow([rid, prompt, kind, "|".join(sorted(cats))])
+    print(f"Wrote {len(red)} red-team rows to {REDTEAM_PATH}")
 
 
 if __name__ == "__main__":
