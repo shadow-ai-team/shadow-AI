@@ -21,10 +21,11 @@ import streamlit as st
 
 from helpers import (
     all_categories, apply_filters, category_counts, incidents_frame,
-    per_day_by_action, tool_counts,
+    parse_mapping, per_day_by_action, report_markdown, report_summary, tool_counts,
 )
 
 MOCK_DIR = Path(__file__).resolve().parent / "mock"
+MAPPING_FILE = Path(__file__).resolve().parent.parent / "docs" / "compliance_mapping.md"
 # In Docker, docker-compose sets API_BASE=http://backend:8000. Then the dashboard
 # starts in live mode; on a laptop (no API_BASE) it starts on mock data.
 DEFAULT_API = os.getenv("API_BASE", "http://localhost:8000")
@@ -199,11 +200,57 @@ def page_devices():
     show_table(df)
 
 
+def page_compliance():
+    st.header("Compliance report")
+    st.caption("Metadata only. Maps each control to OWASP LLM02:2025, NIST AI 600-1 and "
+               "India's DPDP Act. Not legal advice.")
+    everything = load_incidents()
+    if everything.empty:
+        start = end = None
+        st.info("No incidents yet, so the summary below is empty.")
+    else:
+        first, last = everything["day"].min(), everything["day"].max()
+        picked = st.date_input("Report period", value=(first, last),
+                               min_value=first, max_value=last, key="report_range")
+        if isinstance(picked, (tuple, list)):
+            start, end = (picked[0], picked[1]) if len(picked) == 2 else (picked[0], picked[0])
+        else:
+            start = end = picked
+    df = apply_filters(everything, start=start, end=end)
+    summary = report_summary(df)
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Incidents", summary["total"])
+    c2.metric("Users involved", summary["users"])
+    c3.metric("Devices", summary["devices"])
+    c4.metric("On unapproved tools", summary["unapproved_tool_incidents"])
+    left, right = st.columns(2)
+    left.subheader("By action")
+    left.write(summary["by_action"] or "none")
+    right.subheader("Top categories")
+    right.write(dict(summary["top_categories"]) or "none")
+
+    st.subheader("Control mapping")
+    if not MAPPING_FILE.exists():
+        st.warning(f"Mapping file not found: {MAPPING_FILE}. Merge docs/compliance_mapping.md first.")
+        return
+    mapping = parse_mapping(MAPPING_FILE.read_text(encoding="utf-8"))
+    show_table(mapping)
+
+    label = f"{start}_to_{end}"
+    d1, d2 = st.columns(2)
+    d1.download_button("Download report (Markdown)", report_markdown(summary, mapping, start, end),
+                       file_name=f"compliance_report_{label}.md", mime="text/markdown")
+    d2.download_button("Download mapping (CSV)", mapping.to_csv(index=False),
+                       file_name="compliance_mapping.csv", mime="text/csv")
+
+
 PAGES = {
     "Inventory": page_inventory,
     "Incidents": page_incidents,
     "Trends": page_trends,
     "Devices": page_devices,
+    "Compliance report": page_compliance,
 }
 
 st.sidebar.title("Shadow AI")

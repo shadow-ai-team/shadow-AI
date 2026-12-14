@@ -4,9 +4,11 @@
 """
 from datetime import date
 
+from pathlib import Path
+
 from helpers import (
     all_categories, apply_filters, category_counts, incidents_frame,
-    per_day_by_action, tool_counts,
+    parse_mapping, per_day_by_action, report_markdown, report_summary, tool_counts,
 )
 
 RECORDS = [
@@ -68,3 +70,30 @@ def test_empty_input_does_not_crash():
     assert all_categories(df) == []
     assert category_counts(df).empty
     assert per_day_by_action(df).empty
+
+
+MAPPING_FILE = Path(__file__).resolve().parent.parent / "docs" / "compliance_mapping.md"
+
+
+def test_parse_mapping_reads_the_real_doc():
+    mapping = parse_mapping(MAPPING_FILE.read_text(encoding="utf-8"))
+    assert len(mapping) >= 20                              # 23 features at time of writing
+    assert list(mapping.columns) == ["#", "Feature", "LLM02", "NIST", "DPDP", "Evidence"]
+    assert "**" not in "".join(mapping["Feature"])
+    assert mapping["Evidence"].str.len().min() > 0         # every row has evidence
+
+
+def test_parse_mapping_skips_other_tables():
+    text = "| Group | Precision |\n| --- | --- |\n| 1 | A | B | C | D | E |\n| x | 1 | 2 | 3 | 4 | 5 |"
+    assert len(parse_mapping(text)) == 1
+
+
+def test_report_summary_and_markdown():
+    s = report_summary(frame())
+    assert s["total"] == 3 and s["users"] == 2 and s["devices"] == 2
+    assert s["by_action"] == {"redacted": 1, "blocked": 1, "overridden": 1}
+    assert s["unapproved_tool_incidents"] == 1
+    md = report_markdown(s, parse_mapping("| 1 | A | B | C | D | E |"), "2026-12-01", "2026-12-02")
+    assert "Incidents: 3" in md and "| 1 | A | B | C | D | E |" in md
+    empty = report_summary(incidents_frame([]))
+    assert empty["total"] == 0 and "Incidents: 0" in report_markdown(empty, parse_mapping(""), "a", "b")
