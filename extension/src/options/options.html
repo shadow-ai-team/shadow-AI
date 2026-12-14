@@ -13,7 +13,7 @@
     table { width: 100%; border-collapse: collapse; }
     td, th { text-align: left; padding: 6px 4px; border-bottom: 1px solid #eee; }
     th { font-size: 13px; color: #555; }
-    select, input, textarea { font: inherit; padding: 6px 8px; border: 1px solid #c9ccd2; border-radius: 6px; }
+    select, textarea { font: inherit; padding: 6px 8px; border: 1px solid #c9ccd2; border-radius: 6px; }
     textarea { width: 100%; box-sizing: border-box; }
     label.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; }
     .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -51,12 +51,8 @@
 
   <section style="margin-top:16px">
     <h2>Register this device</h2>
-    <p class="hint">Links this browser to the company dashboard. Use the demo email only.</p>
-    <div class="actions">
-      <input type="email" id="email" placeholder="demo.user@company.test">
-      <button id="register">Register</button>
-      <span id="reg-status" class="status" role="status"></span>
-    </div>
+    <p class="hint">Links this browser to the company dashboard. Only metadata is ever sent, never your prompts.</p>
+    <button id="register" class="secondary">Open registration page</button>
   </section>
 </main>
 <script src="options.js"></script>
