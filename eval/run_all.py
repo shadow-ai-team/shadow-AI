@@ -51,8 +51,29 @@ def count_rows(csv_path: Path) -> int:
         return sum(1 for _ in csv.DictReader(f))
 
 
+HELDOUT_CSV = DATA / "heldout_prompts.csv"
+HELDOUT_RESULTS = DATA / "heldout_results"  # git-ignored on purpose: Sweethe must not tune on it
+
+
 def main():
-    for p in (DEV_CSV, RED_CSV):
+    import argparse
+    ap = argparse.ArgumentParser(description="Run the evaluation.")
+    ap.add_argument("--heldout", nargs="?", const=str(HELDOUT_CSV), default=None, metavar="CSV",
+                    help="score ONLY the held-out set (default data/heldout_prompts.csv); "
+                         "results go to data/heldout_results/, which git ignores")
+    args = ap.parse_args()
+
+    runs = RUNS
+    if args.heldout:
+        held = Path(args.heldout)
+        if not held.exists():
+            die(f"{held} is missing. Make it with:  python data/generate_prompts.py "
+                "--seed <your private number> --out data/heldout_prompts.csv")
+        runs = [("Held-out set", held, [], DATA / "predictions_heldout.jsonl", HELDOUT_RESULTS)]
+        needed = ()
+    else:
+        needed = (DEV_CSV, RED_CSV)
+    for p in needed:
         if not p.exists():
             die(f"{p.name} is missing. Run:  python data/generate_prompts.py")
     if not (EXT / "node_modules").exists():
@@ -62,7 +83,7 @@ def main():
         die("npx was not found. Install Node.js and restart VS Code.")
 
     summary = []
-    for name, csv_path, flags, pred, out_dir in RUNS:
+    for name, csv_path, flags, pred, out_dir in runs:
         print(f"\n=== {name} ===")
         cmd = [npx, "tsx", "scripts/scan_cli.ts", str(csv_path)] + flags
         res = subprocess.run(cmd, cwd=EXT, capture_output=True)
@@ -90,6 +111,9 @@ def main():
     print("\n================ SUMMARY ================")
     for line in summary:
         print(line)
+    if args.heldout:
+        print("\nHeld-out results are in data/heldout_results/ (not tracked by git).")
+        print("Report them once. Do not send the misses list to Sweethe to tune on.")
 
 
 if __name__ == "__main__":

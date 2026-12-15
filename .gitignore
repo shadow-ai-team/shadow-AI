@@ -19,5 +19,5 @@ data/_gitleaks_report.json
 .vscode/
 .DS_Store
 Thumbs.db
-# held-out test sets (never commit, never share the seed)
-data/heldout*.csv
+# held-out test sets and their results (never commit, never share the seed)
+data/heldout*
