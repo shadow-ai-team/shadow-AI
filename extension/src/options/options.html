@@ -4,27 +4,34 @@
   <meta charset="utf-8">
   <title>Shadow AI Guard - Settings</title>
   <style>
-    body { font: 15px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #f6f7f9; margin: 0; }
+    body { font: 15px/1.5 system-ui, sans-serif; color: #FFF0F8; background: #000000; margin: 0; }
     main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
-    h1 { font-size: 22px; margin: 0 0 16px; }
-    section { background: #fff; border: 1px solid #e2e4e8; border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; }
-    h2 { font-size: 17px; margin: 0 0 4px; }
-    p.hint { margin: 0 0 12px; color: #555; font-size: 14px; }
+    h1 { font-size: 24px; margin: 0 0 16px; color: #FFF0F8; }
+    h1 span { color: #FF3EB5; }
+    section { background: #140810; border: 1px solid #4A1D3A; border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+    h2 { font-size: 17px; margin: 0 0 4px; color: #FF3EB5; }
+    p.hint { margin: 0 0 12px; color: #F5CFE6; font-size: 14px; }
     table { width: 100%; border-collapse: collapse; }
-    td, th { text-align: left; padding: 6px 4px; border-bottom: 1px solid #eee; }
-    th { font-size: 13px; color: #555; }
-    select, textarea { font: inherit; padding: 6px 8px; border: 1px solid #c9ccd2; border-radius: 6px; }
+    td, th { text-align: left; padding: 6px 4px; border-bottom: 1px solid #4A1D3A; }
+    th { font-size: 13px; color: #F5CFE6; font-weight: 600; }
+    td:first-child { color: #FFC2E8; font-family: ui-monospace, Consolas, monospace; font-size: 14px; }
+    select, textarea { font: inherit; padding: 6px 8px; background: #0A0408; color: #FFF0F8;
+      border: 1px solid #4A1D3A; border-radius: 7px; }
+    select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid #FFC2E8; outline-offset: 2px; }
     textarea { width: 100%; box-sizing: border-box; }
-    label.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; }
+    label.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; color: #F5CFE6; }
     .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid #1a56db; background: #1a56db; color: #fff; cursor: pointer; }
-    button.secondary { background: #fff; color: #1a1a1a; border-color: #c9ccd2; }
-    .status { font-size: 14px; color: #0a7a3a; }
+    button { font: inherit; padding: 8px 14px; border-radius: 9px; border: 1px solid #FF3EB5;
+      background: #FF3EB5; color: #000000; font-weight: 600; cursor: pointer; }
+    button:hover { background: #FFC2E8; border-color: #FFC2E8; }
+    button.secondary { background: #33081F; color: #FFF0F8; border-color: #4A1D3A; font-weight: 400; }
+    button.secondary:hover { border-color: #FF3EB5; background: #33081F; }
+    .status { font-size: 14px; color: #FFD6EE; }
   </style>
 </head>
 <body>
 <main>
-  <h1>Shadow AI Guard settings</h1>
+  <h1>Shadow AI Guard <span>settings</span></h1>
 
   <section>
     <h2>Rules</h2>
