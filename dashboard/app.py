@@ -19,6 +19,7 @@ import plotly.express as px
 import requests
 import streamlit as st
 
+from theme import ACTION_COLORS, apply_theme, apply_extra, brand, hero
 from helpers import (
     all_categories, apply_filters, category_counts, incidents_frame,
     parse_mapping, per_day_by_action, report_markdown, report_summary, tool_counts,
@@ -32,6 +33,8 @@ DEFAULT_API = os.getenv("API_BASE", "http://localhost:8000")
 START_WITH_MOCK = "API_BASE" not in os.environ
 
 st.set_page_config(page_title="Shadow AI Dashboard", layout="wide")
+apply_theme()
+apply_extra()
 
 
 # ---------- small helpers -------------------------------------------------
@@ -45,8 +48,20 @@ def _stretch() -> dict:
     return {"width": "stretch"} if (major, minor) >= (1, 50) else {"use_container_width": True}
 
 
+PILL = {"redacted": "#FF3EB5", "blocked": "#FF5C8A", "warned": "#FF9FD6",
+        "allowed": "#FFD6EE", "overridden": "#E07BC0"}
+
+
+def _pill(v):
+    return f"background-color:{PILL[v]}; color:#000000; font-weight:600" if v in PILL else ""
+
+
 def show_table(df: pd.DataFrame):
-    st.dataframe(df, hide_index=True, **_stretch())
+    cfg = {}
+    if "risk" in df.columns:
+        cfg["risk"] = st.column_config.ProgressColumn("risk (1-5)", min_value=0, max_value=5, format="%d")
+    sty = df.style.map(_pill, subset=["action"]).format({"sensitivity_score": "{:.2f}"}) if "action" in df.columns else df
+    st.dataframe(sty, hide_index=True, column_config=cfg, **_stretch())
 
 
 def show_chart(fig):
@@ -108,7 +123,7 @@ def sidebar_filters(df: pd.DataFrame) -> pd.DataFrame:
 # ---------- pages ---------------------------------------------------------
 
 def page_inventory():
-    st.header("AI tool inventory")
+    hero('Discovery', 'AI tool inventory', 'Every AI tool seen on company browsers, approved or not, with a risk score from 1 (safe) to 5 (risky).')
     df = pd.DataFrame(load("inventory"))
     c1, c2, c3 = st.columns(3)
     c1.metric("Tools seen", len(df))
@@ -119,10 +134,13 @@ def page_inventory():
 
 
 def page_incidents():
-    st.header("Incidents")
-    st.caption("Metadata only. The prompt text never leaves the employee's browser.")
+    hero('Data leakage prevention', 'Incidents', "Facts only: which tool, which kind of data, what happened. The prompt text never leaves the employee's browser.")
     everything = load_incidents()
     df = sidebar_filters(everything)
+    nb = int((df["action"] == "blocked").sum())
+    nr = int((df["action"] == "redacted").sum())
+    st.markdown(f'<div class="banner"><b>{nb} prompts blocked</b> and <b>{nr} redacted</b> in this view. '
+                'No prompt text is stored anywhere.</div>', unsafe_allow_html=True)
     st.write(f"Showing **{len(df)}** of {len(everything)} incidents.")
     if df.empty:
         st.info("No incidents match the filters.")
@@ -160,7 +178,7 @@ def page_incidents():
 
 
 def page_trends():
-    st.header("Trends")
+    hero('Over time', 'Trends', 'What is being caught, where, and how sensitive it was.')
     stats = load("stats")
     everything = load_incidents()
     df = sidebar_filters(everything)
@@ -174,6 +192,7 @@ def page_trends():
 
     daily = per_day_by_action(df)
     show_chart(px.bar(daily, x="day", y="incidents", color="action",
+                      color_discrete_map=ACTION_COLORS,
                       title="Incidents per day, by action"))
     left, right = st.columns(2)
     cats = category_counts(df).sort_values("count")
@@ -191,7 +210,7 @@ def page_trends():
 
 
 def page_devices():
-    st.header("Devices")
+    hero('Coverage', 'Devices', 'Which laptops report in. Silent for more than 3 minutes means possibly disabled.')
     df = pd.DataFrame(load("devices"))
     c1, c2 = st.columns(2)
     c1.metric("Online", int((df["status"] == "online").sum()))
@@ -201,9 +220,7 @@ def page_devices():
 
 
 def page_compliance():
-    st.header("Compliance report")
-    st.caption("Metadata only. Maps each control to OWASP LLM02:2025, NIST AI 600-1 and "
-               "India's DPDP Act. Not legal advice.")
+    hero('Evidence', 'Compliance report', "Each control mapped to OWASP LLM02, NIST AI 600-1 and India's DPDP Act. Not legal advice.")
     everything = load_incidents()
     if everything.empty:
         start = end = None
@@ -253,7 +270,7 @@ PAGES = {
     "Compliance report": page_compliance,
 }
 
-st.sidebar.title("Shadow AI")
+brand()
 st.sidebar.checkbox("Use mock data", value=START_WITH_MOCK, key="use_mock",
                     help="Tick for offline work. Untick to read Jhanavi's live API.")
 if not st.session_state["use_mock"]:
