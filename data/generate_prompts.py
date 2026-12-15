@@ -637,8 +637,28 @@ def build_rows():
 
 
 def main():
+    import argparse
+
+    ap = argparse.ArgumentParser(description="Generate the fake test prompts.")
+    ap.add_argument("--seed", type=int, default=SEED,
+                    help="seed for a different test set (default 42 = the dev set)")
+    ap.add_argument("--out", type=Path, default=None,
+                    help="where to write the CSV (required when --seed is not 42)")
+    args = ap.parse_args()
+
+    if args.seed != SEED:
+        # A different seed means a different set, e.g. the held-out set for the final numbers.
+        # It must never overwrite the dev set, and it has no red-team part.
+        if args.out is None:
+            ap.error("--seed other than 42 needs --out, e.g. --out data/heldout_prompts.csv")
+        if args.out.resolve() == OUT_PATH.resolve():
+            ap.error("refusing to overwrite the dev set; choose another --out")
+        rng.seed(args.seed)
+        Faker.seed(args.seed)
+    out_path = args.out if args.out is not None else OUT_PATH
+
     rows = build_rows()
-    with open(OUT_PATH, "w", newline="", encoding="utf-8") as f:
+    with open(out_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f, lineterminator="\n")
         writer.writerow(["id", "prompt", "type", "expected_categories"])
         for i, (prompt, kind, cats) in enumerate(rows, start=1):
@@ -647,8 +667,11 @@ def main():
     counts = {}
     for _, kind, _ in rows:
         counts[kind] = counts.get(kind, 0) + 1
-    print(f"Wrote {len(rows)} rows to {OUT_PATH}")
+    print(f"Wrote {len(rows)} rows to {out_path} (seed {args.seed})")
     print("By type:", counts)
+
+    if args.seed != SEED:
+        return
 
     # Red-team rows: separate file, same columns (contract C9), never shifts the 300 rows above.
     red = make_redteam()
