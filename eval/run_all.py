@@ -7,12 +7,14 @@ It does, in this order:
   1. runs Sweethe's scan CLI on the 300 development rows (normalizer ON)
   2. runs it again with --no-normalize
   3. runs it on the 40 red-team rows
-  4. runs evaluate.py on each result
+  4. runs the red-team rows again with --no-normalize
+  5. runs evaluate.py on each result
 
 Outputs (these are the files to send to the team):
   results/metrics.md, results/misses.md            development set, normalizer on
   results/no_normalizer/                           development set, --no-normalize
   results/redteam/                                 red-team rows
+  results/redteam_no_normalizer/                   red-team rows, --no-normalize
 
 The scan output is written by Python as UTF-8, so the PowerShell '>' problem
 (UTF-16 files) cannot happen here.
@@ -37,6 +39,8 @@ RUNS = [
     ("Dev set (--no-normalize)", DEV_CSV, ["--no-normalize"],
      DATA / "predictions_no_normalizer.jsonl", REPO / "results" / "no_normalizer"),
     ("Red team", RED_CSV, [], DATA / "predictions_redteam.jsonl", REPO / "results" / "redteam"),
+    ("Red team (--no-normalize)", RED_CSV, ["--no-normalize"],
+     DATA / "predictions_redteam_no_normalizer.jsonl", REPO / "results" / "redteam_no_normalizer"),
 ]
 
 
