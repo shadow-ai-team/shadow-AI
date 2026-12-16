@@ -38,6 +38,14 @@ const TITLES: Record<Action, string> = {
   block: "This can't be sent as written",
 };
 
+// Status colour for the badge (Shadow AI palette: warn / error-blocked)
+const BADGE: Record<Action, { label: string; color: string }> = {
+  allow: { label: "OK", color: "#FFD6EE" },
+  warn: { label: "WARNING", color: "#FF9FD6" },
+  redact: { label: "REDACT", color: "#FF3EB5" },
+  block: { label: "BLOCKED", color: "#FF5C8A" },
+};
+
 function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!)
@@ -69,35 +77,50 @@ export function showModal(result: DetectionResult, action: Action, originalText:
           ? [["redact", "Redact and send"], ["override", "Override"], ["edit", "Edit"], ["cancel", "Cancel"]]
           : [["redact", "Redact and send"], ["edit", "Edit"], ["cancel", "Cancel"]]; // block: no override
 
+    const badge = BADGE[action];
+
     root.innerHTML = `
       <style>
-        .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.45);
+        .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.72);
           display: flex; align-items: center; justify-content: center;
           z-index: 2147483647; font: 15px/1.5 system-ui, sans-serif; }
-        .box { background: #fff; color: #1a1a1a; max-width: 460px; width: calc(100% - 32px);
-          border-radius: 12px; padding: 20px 22px; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
-        h2 { margin: 0 0 8px; font-size: 18px; }
+        .box { background: #140810; color: #FFF0F8; max-width: 460px; width: calc(100% - 32px);
+          border: 1px solid #4A1D3A; border-top: 4px solid #FF3EB5; border-radius: 14px;
+          padding: 20px 22px; box-shadow: 0 12px 48px rgba(255,62,181,.18); }
+        .badge { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .08em;
+          padding: 3px 10px; border-radius: 999px; background: ${badge.color}; color: #000000; margin-bottom: 10px; }
+        h2 { margin: 0 0 8px; font-size: 19px; color: #FFF0F8; }
+        .label { color: #F5CFE6; }
         ul { margin: 6px 0 10px; padding-left: 20px; }
-        code { background: #f1f1f1; padding: 1px 6px; border-radius: 4px; }
-        .why { margin: 4px 0; color: #555; font-size: 14px; }
+        li::marker { color: #FF3EB5; }
+        b { color: #FFC2E8; }
+        code { background: #0A0408; color: #FFF0F8; border: 1px solid #4A1D3A;
+          padding: 1px 6px; border-radius: 5px; }
+        .why { margin: 4px 0; color: #F5CFE6; font-size: 14px; }
         .buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
-        button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid #ccc;
-          background: #fff; color: #1a1a1a; cursor: pointer; }
-        button.primary { background: #1a56db; color: #fff; border-color: #1a56db; }
-        button:disabled { opacity: .5; cursor: not-allowed; }
-        button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #93b4f5; outline-offset: 2px; }
+        button { font: inherit; padding: 8px 14px; border-radius: 9px; border: 1px solid #4A1D3A;
+          background: #33081F; color: #FFF0F8; cursor: pointer; }
+        button:hover { border-color: #FF3EB5; }
+        button.primary { background: #FF3EB5; color: #000000; border-color: #FF3EB5; font-weight: 600; }
+        button.primary:hover { background: #FFC2E8; border-color: #FFC2E8; }
+        button:disabled { opacity: .45; cursor: not-allowed; }
+        button:focus-visible, input:focus-visible, textarea:focus-visible {
+          outline: 3px solid #FFC2E8; outline-offset: 2px; }
         fieldset { border: none; padding: 0; margin: 8px 0; }
-        label.option { display: block; padding: 4px 0; cursor: pointer; }
-        textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 6px 8px;
-          border: 1px solid #ccc; border-radius: 6px; margin-top: 4px; }
+        label.option { display: block; padding: 4px 0; cursor: pointer; color: #FFF0F8; }
+        input[type=radio] { accent-color: #FF3EB5; }
+        .note-label { color: #F5CFE6; }
+        textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 6px 8px; margin-top: 4px;
+          background: #0A0408; color: #FFF0F8; border: 1px solid #4A1D3A; border-radius: 7px; }
         [hidden] { display: none !important; }
       </style>
       <div class="backdrop">
         <div class="box" role="dialog" aria-modal="true" aria-labelledby="title">
 
           <div id="step-main">
+            <span class="badge">${badge.label}</span>
             <h2 id="title">${esc(TITLES[action])}</h2>
-            <div>We found:</div>
+            <div class="label">We found:</div>
             <ul>${found}</ul>
             ${reasons}
             <div class="buttons">
@@ -107,13 +130,14 @@ export function showModal(result: DetectionResult, action: Action, originalText:
           </div>
 
           <div id="step-reason" hidden>
+            <span class="badge">OVERRIDE</span>
             <h2>Why do you need to send this as written?</h2>
             <fieldset>
               <label class="option"><input type="radio" name="reason" value="business_need"> Business need</label>
               <label class="option"><input type="radio" name="reason" value="false_positive"> False positive (this isn't sensitive)</label>
               <label class="option"><input type="radio" name="reason" value="other"> Other</label>
             </fieldset>
-            <label>Note (optional, never sent anywhere)
+            <label class="note-label">Note (optional, never sent anywhere)
               <textarea id="note" rows="2"></textarea>
             </label>
             <p class="why">Your reason is logged for the security team. Your note is not.</p>
@@ -144,7 +168,6 @@ export function showModal(result: DetectionResult, action: Action, originalText:
       }
     }
 
-    // Main step buttons
     stepMain.querySelectorAll<HTMLButtonElement>("button[data-choice]").forEach((b) =>
       b.addEventListener("click", () => {
         const choice = b.dataset.choice as Choice;
@@ -158,7 +181,6 @@ export function showModal(result: DetectionResult, action: Action, originalText:
       })
     );
 
-    // Reason step: "Send as written" only works once a reason is picked
     root.querySelectorAll<HTMLInputElement>("input[name=reason]").forEach((r) =>
       r.addEventListener("change", () => { confirm.disabled = false; })
     );
