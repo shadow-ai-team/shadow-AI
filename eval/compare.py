@@ -117,6 +117,9 @@ def main(argv=None) -> int:
            "- Gitleaks ran with its default rules only, one file per prompt.",
            "- Our fake keys only copy the shape of real ones. If a baseline scores 0% on a key type, check "
            "whether the generated key matches that tool's pattern before concluding it is weak.",
+           "- Our detector was tuned on these same 300 prompts (Day 9); Presidio and Gitleaks were not. "
+           "Read the 'Our tool' columns as after-tuning numbers, not as a fair head-to-head. For an honest "
+           "number use the held-out set (docs/evaluation.md).",
            "- Synthetic data, 300 prompts: treat small differences as noise.", ""]
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text("\n".join(md), encoding="utf-8")
