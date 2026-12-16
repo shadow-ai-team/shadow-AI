@@ -1,0 +1,12 @@
+# Shadow AI brand theme (palette PDF): black + shades of pink.
+# Streamlit reads this file from the folder you run it in (the repo root).
+[theme]
+base = "dark"
+primaryColor = "#FF3EB5"            # Pantone 806 C
+backgroundColor = "#000000"
+secondaryBackgroundColor = "#140810" # cards, sidebar
+textColor = "#FFF0F8"
+linkColor = "#FFC2E8"
+borderColor = "#4A1D3A"
+dataframeBorderColor = "#4A1D3A"
+font = "sans serif"
