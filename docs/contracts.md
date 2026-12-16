@@ -202,3 +202,4 @@ Scan CLI (Sweethe builds, Manishka uses):
 | 2026-12-07 | C6 also accepts kind "register" and "device_info" (from the registration page only). | Jhanavi |
 | 2026-12-07 | C5: optional fields source, notes, checked added for researched tools. | Jhanavi |
 | 2026-12-10 | C5: retention_class added. C8: /catalog, risk + risk_reasons on /inventory, 429 rate limit, ext_inventory replaces the device's list, audit reason text. | Jhanavi |
+| 2026-12-15 | C7/C8 hardened after Sweethe's red team: request body max 64 KB (413); unknown fields rejected (422) on /register, /events, /heartbeat; extension_version max 32 chars; ai_tool must be a lower-case domain name (max 253); categories max 17; extensions max 200 (id max 64, name max 120); enroll_code max 64. The extension already sends exactly these fields, so no change for A or C. | Jhanavi |

@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 CATEGORIES = {
     "AADHAAR", "PAN", "CREDIT_CARD", "EMAIL", "PHONE_IN", "IFSC", "BANK_ACCOUNT", "PASSPORT_IN",
@@ -11,28 +11,38 @@ CATEGORIES = {
 }
 
 
-class RegisterIn(BaseModel):
+# A domain name such as "chatgpt.com" or "chat.mistral.ai": lower-case labels, a dot, a TLD.
+DOMAIN_RE = r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$"
+VERSION = Field("unknown", max_length=32)
+
+
+class Strict(BaseModel):
+    """Unknown fields are rejected with 422 (e.g. a sneaky "prompt" field), not silently dropped."""
+    model_config = ConfigDict(extra="forbid")
+
+
+class RegisterIn(Strict):
     email: str = Field(min_length=3, max_length=200)
-    extension_version: str = "unknown"
-    enroll_code: Optional[str] = None
+    extension_version: str = VERSION
+    enroll_code: Optional[str] = Field(None, max_length=64)
 
 
-class ExtensionItem(BaseModel):
-    id: str
-    name: str
+class ExtensionItem(Strict):
+    id: str = Field(min_length=1, max_length=64)
+    name: str = Field(min_length=1, max_length=120)
 
 
-class EventIn(BaseModel):
+class EventIn(Strict):
     type: Literal["incident", "visit", "ext_inventory"]
-    ai_tool: Optional[str] = None
+    ai_tool: Optional[str] = Field(None, max_length=253, pattern=DOMAIN_RE)
     tool_status: Optional[Literal["approved", "unapproved", "unknown"]] = None
-    categories: list[str] = []
+    categories: list[str] = Field(default_factory=list, max_length=len(CATEGORIES))
     sensitivity_score: Optional[float] = Field(default=None, ge=0, le=1)
     action: Optional[Literal["allowed", "warned", "redacted", "blocked", "overridden"]] = None
     reason_code: Optional[Literal["business_need", "false_positive", "other"]] = None
     needs_review: bool = False
-    extensions: list[ExtensionItem] = []
-    extension_version: str = "unknown"
+    extensions: list[ExtensionItem] = Field(default_factory=list, max_length=200)
+    extension_version: str = VERSION
     timestamp: datetime
     nonce: str = Field(min_length=16, max_length=64)
 
@@ -45,7 +55,7 @@ class EventIn(BaseModel):
         return sorted(set(value))
 
 
-class HeartbeatIn(BaseModel):
-    extension_version: str = "unknown"
+class HeartbeatIn(Strict):
+    extension_version: str = VERSION
     timestamp: datetime
     nonce: str = Field(min_length=16, max_length=64)

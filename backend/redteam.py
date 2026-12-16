@@ -67,8 +67,14 @@ def main():
         check("Replay the same message", post(c, dev, replay), 409)
         check("Inject unknown category", post(c, dev, event(categories=["DROP TABLE"])), 422)
         check("Invent an event from next year", post(c, dev, event(timestamp=now(3600 * 24 * 365))), 422)
+        check("Oversized: 2 MB extension_version", post(c, dev, event(extension_version="A" * 2_000_000)), 413)
+        check("Long field under the size cap (200 chars)", post(c, dev, event(extension_version="A" * 200)), 422)
+        check("Smuggle an unknown 'prompt' field", post(c, dev, event(prompt="customer PAN ABCDE1234F")), 422)
+        check("ai_tool that is not a domain", post(c, dev, event(ai_tool="<script>alert(1)</script>")), 422)
+        check("Too many extensions (201)", post(c, dev, event(type="ext_inventory", extensions=[{"id": f"e{i}", "name": "x"} for i in range(201)])), 422)
         codes = [post(c, dev, event()) for _ in range(70)]
         check("Flood: 70 events in a burst (last one)", codes[-1], 429)
+        check("Flood: how many of the 70 got 429 (at least 10)", sum(x == 429 for x in codes) >= 10, True)
         check("Audit chain still intact after attacks", c.get("/audit/verify").json().get("ok"), True)
 
     lines = ["# Backend red-team results", "",

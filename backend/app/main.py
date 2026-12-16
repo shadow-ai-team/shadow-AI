@@ -13,6 +13,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from sqlmodel import Session, select
 
 from app import audit
+from app.bodylimit import BodySizeLimit
 from app.catalog import find_tool, load_catalog, risk_for
 from app.db import get_session, init_db
 from app.models import Device, Event, ExtensionSeen, UsedNonce
@@ -41,7 +42,8 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="Shadow AI backend", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="Shadow AI backend", version="0.3.1", lifespan=lifespan)
+app.add_middleware(BodySizeLimit)  # > 64 KB -> 413 before anything is parsed
 
 
 # ---------- helpers ----------

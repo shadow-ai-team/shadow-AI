@@ -36,6 +36,7 @@ they touch these flows. Last updated: 11 Dec 2026.
 | 11 | Information disclosure | Captured traffic reveals data | Network | Metadata only; production must use HTTPS (localhost is HTTP in the demo) | Medium in demo, Low with TLS |
 | 12 | Information disclosure | Other AI browser extensions read the same page | Browser | Inventory of AI extensions reported to admin | Medium: we see them but cannot stop them |
 | 13 | Denial of service | One laptop floods the backend | Backend | Rate limit 60 requests/min/device (429); queue cap 500 | Low for one device; a botnet of registered devices needs a global limit |
+| 13b | Denial of service | One huge request (e.g. a 2 MB field) fills the database | Backend | Body cap 64 KB (413, MAX_BODY_BYTES); max length on every string and list; unknown fields rejected (422). Found by Sweethe's red team, fixed Dec 2026 | Low |
 | 14 | Denial of service | Backend down, alerts lost | Laptop | Offline queue, retry after heartbeat | Low; events older than 7 days are dropped |
 | 15 | Denial of service | User disables or removes the extension | Laptop | Heartbeat: silent > 3 min shows "possibly disabled" | Medium: production should force-install via Chrome enterprise policy |
 | 16 | Elevation of privilege | Bad request crashes or abuses the backend | Backend | Pydantic validation (422); parameterised SQL via SQLModel; container runs as non-root | Low |
