@@ -21,3 +21,4 @@ data/_gitleaks_report.json
 Thumbs.db
 # held-out test sets and their results (never commit, never share the seed)
 data/heldout*gateway/.gateway_device.json
+gateway/demo_out/

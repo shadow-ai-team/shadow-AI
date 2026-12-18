@@ -40,6 +40,10 @@ Prompt text and images are **never logged or stored**.
 5. For an AI agent / script: `set HTTPS_PROXY=http://127.0.0.1:8080` and trust the same certificate
    (`set SSL_CERT_FILE=%USERPROFILE%\.mitmproxy\mitmproxy-ca-cert.pem` for Python).
 
+Demo proof (fake data only): start with `$env:GATEWAY_DEMO_SAVE = "1"` and every cleaned image
+that was sent to the AI is also saved in `gateway/demo_out/` (git-ignored), so you can show
+that it left the company already blacked out. Off by default: Jasmora never stores images.
+
 Environment (optional): `JASMORA_BACKEND` (default http://localhost:8000), `ENROLL_CODE`,
 `GATEWAY_IMAGE_MODE=black|blur`, `TESSERACT_CMD`.
 

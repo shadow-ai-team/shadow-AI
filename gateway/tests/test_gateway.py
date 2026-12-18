@@ -220,3 +220,40 @@ def test_policy_decide():
     assert decide(["EMAIL"], "approved", POL) == "warn"
     assert decide(["EMAIL"], "unapproved", POL) == "block"
     assert decide([], "blocked", POL) == "block"
+
+
+@needs_ocr
+def test_cleaned_image_keeps_exact_size():
+    """ChatGPT announces the file size before uploading; a different size is rejected."""
+    for fmt in ("PNG", "JPEG"):
+        img = screenshot(["Client: Ravi Kumar", "PAN: ABCDE1234F", "AWS key " + AWS, "Lunch at 1 pm"], fmt=fmt)
+        res = redact_image(img, POL)
+        assert res.changed and len(res.data) == len(img), fmt
+        again = Image.open(io.BytesIO(res.data))
+        again.load()                                   # still a valid image
+        assert again.format == fmt
+        assert "ABCDE1234F" not in ocr_text(res.data)
+
+
+def test_ocr_misreads_are_still_caught():
+    from image_redact import ocr_tolerant_secrets
+    for text in ["AWS key AKlAIOSFODNN7EXAMPLE", "AWS key AKIAIOSFOD NN7EXAMPLE", "AWS key AK1AIOSFODNN7EXAMPLE"]:
+        assert ocr_tolerant_secrets(text), text
+    assert ocr_tolerant_secrets("Lunch at 1 pm") == []
+    assert ocr_tolerant_secrets("Client: Ravi Kumar") == []
+
+
+@needs_ocr
+def test_small_dark_mode_notepad_screenshot():
+    """Like a Win+Shift+S snip of dark-mode Notepad: small monospace light text on grey."""
+    from PIL import ImageDraw, ImageFont
+    font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 13)
+    img = Image.new("RGB", (330, 95), (39, 39, 39))
+    d = ImageDraw.Draw(img)
+    for i, line in enumerate(["Client: Ravi Kumar", "PAN: ABCDE1234F", "AWS key " + AWS, "Lunch at 1 pm"]):
+        d.text((6, 5 + i * 19), line, fill=(230, 230, 230), font=font)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    res = redact_image(buf.getvalue(), POL)
+    assert {"PAN", "AWS_KEY"} <= set(res.hidden)
+    assert len(res.data) == len(buf.getvalue())

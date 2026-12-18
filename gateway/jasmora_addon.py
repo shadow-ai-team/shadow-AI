@@ -50,7 +50,9 @@ class Jasmora:
             self.reporter.report(**event)
             if event["type"] != "visit":
                 ctx.log.info(f"jasmora: {event['type']} {event.get('ai_tool')} "
-                             f"{event.get('categories', [])} -> {event.get('action')}")
+                             f"{event.get('categories', [])} -> {event.get('action')} "
+                             f"[{event.get('channel', '')} via {req.pretty_host}, "
+                             f"{len(body)} -> {len(decision.body) if decision.body else len(body)} bytes]")
 
         if decision.action == "block":
             wants_html = "text/html" in req.headers.get("accept", "")
