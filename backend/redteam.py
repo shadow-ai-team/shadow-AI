@@ -10,10 +10,15 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import os
+
 import httpx
+from dotenv import load_dotenv
 
 from app.security import sign
 
+load_dotenv()
+VIEWER_TOKEN = os.getenv("VIEWER_TOKEN", "")
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000"
 
 
@@ -75,7 +80,13 @@ def main():
         codes = [post(c, dev, event()) for _ in range(70)]
         check("Flood: 70 events in a burst (last one)", codes[-1], 429)
         check("Flood: how many of the 70 got 429 (at least 10)", sum(x == 429 for x in codes) >= 10, True)
-        check("Audit chain still intact after attacks", c.get("/audit/verify").json().get("ok"), True)
+        # v2 (C14): console login
+        viewer = {"Authorization": f"Bearer {VIEWER_TOKEN}"}
+        for path in ["/inventory", "/incidents", "/stats", "/devices", "/audit/verify"]:
+            check(f"Read {path} with no token", c.get(path).status_code, 401)
+        bad = VIEWER_TOKEN[:-1] + ("x" if VIEWER_TOKEN[-1:] != "x" else "y")
+        check("Token with one character changed", c.get("/stats", headers={"Authorization": f"Bearer {bad}"}).status_code, 401)
+        check("Audit chain still intact after attacks", c.get("/audit/verify", headers=viewer).json().get("ok"), True)
 
     lines = ["# Backend red-team results", "",
              f"Run: {now()} against {BASE}", "",

@@ -13,6 +13,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from sqlmodel import Session, select
 
 from app import audit
+from app.auth import check_tokens, require_viewer
 from app.bodylimit import BodySizeLimit
 from app.catalog import find_tool, load_catalog, risk_for
 from app.db import get_session, init_db
@@ -38,11 +39,12 @@ def as_utc(ts: Optional[datetime]) -> Optional[datetime]:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    check_tokens()   # v2 (C14): refuse to start without ADMIN_TOKEN / VIEWER_TOKEN
     init_db()
     yield
 
 
-app = FastAPI(title="Shadow AI backend", version="0.3.1", lifespan=lifespan)
+app = FastAPI(title="Shadow AI backend", version="0.4.0", lifespan=lifespan)
 app.add_middleware(BodySizeLimit)  # > 64 KB -> 413 before anything is parsed
 
 
@@ -133,13 +135,16 @@ def heartbeat(body: HeartbeatIn,
 
 
 # ---------- read endpoints (for the dashboard) ----------
+# v2 (C14): every read endpoint needs a console token (viewer or admin).
+
+VIEWER = Depends(require_viewer)
 
 def iso(ts: Optional[datetime]) -> Optional[str]:
     ts = as_utc(ts)
     return ts.replace(microsecond=0).isoformat().replace("+00:00", "Z") if ts else None
 
 
-@app.get("/inventory")
+@app.get("/inventory", dependencies=[VIEWER])
 def inventory(session: Session = Depends(get_session)) -> list[dict]:
     rows: dict[str, dict] = {}
     users: dict[str, set] = defaultdict(set)
@@ -173,7 +178,7 @@ def inventory(session: Session = Depends(get_session)) -> list[dict]:
     return sorted(result, key=lambda x: (-x["incidents"], -x["visits"]))
 
 
-@app.get("/incidents")
+@app.get("/incidents", dependencies=[VIEWER])
 def incidents(limit: int = 200, session: Session = Depends(get_session)) -> list[dict]:
     limit = max(1, min(limit, 1000))
     q = select(Event).where(Event.type == "incident").order_by(Event.timestamp.desc()).limit(limit)
@@ -185,7 +190,7 @@ def incidents(limit: int = 200, session: Session = Depends(get_session)) -> list
     } for e in session.exec(q).all()]
 
 
-@app.get("/stats")
+@app.get("/stats", dependencies=[VIEWER])
 def stats(session: Session = Depends(get_session)) -> dict:
     events = session.exec(select(Event).where(Event.type == "incident")).all()
     by_action, by_category, by_day, by_tool = Counter(), Counter(), Counter(), Counter()
@@ -203,7 +208,7 @@ def stats(session: Session = Depends(get_session)) -> dict:
     }
 
 
-@app.get("/devices")
+@app.get("/devices", dependencies=[VIEWER])
 def devices(session: Session = Depends(get_session)) -> list[dict]:
     now = utcnow()
     out = []
@@ -215,7 +220,7 @@ def devices(session: Session = Depends(get_session)) -> list[dict]:
     return out
 
 
-@app.get("/catalog")
+@app.get("/catalog", dependencies=[VIEWER])
 def catalog() -> list[dict]:
     """Every tool in the catalog with its risk score and the reasons for it."""
     out = []
@@ -230,16 +235,22 @@ def catalog() -> list[dict]:
     return sorted(out, key=lambda x: (-x["risk"], x["name"]))
 
 
-@app.get("/audit/verify")
+@app.get("/audit/verify", dependencies=[VIEWER])
 def audit_verify(session: Session = Depends(get_session)) -> dict:
     """Recomputes the hash chain. ok=false means someone changed the history."""
     return audit.verify(session)
 
 
-@app.get("/extensions")
+@app.get("/extensions", dependencies=[VIEWER])
 def extensions(session: Session = Depends(get_session)) -> list[dict]:
     grouped: dict[tuple, set] = defaultdict(set)
     for row in session.exec(select(ExtensionSeen)).all():
         grouped[(row.ext_id, row.name)].add(row.device_id)
     return sorted(({"id": i, "name": n, "devices": len(devs)}
                    for (i, n), devs in grouped.items()), key=lambda x: -x["devices"])
+
+
+@app.get("/auth/whoami")
+def whoami(role: str = Depends(require_viewer)) -> dict:
+    """The dashboard calls this after login to know which buttons to show."""
+    return {"role": role}
