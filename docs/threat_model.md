@@ -36,10 +36,21 @@ they touch these flows. Last updated: 11 Dec 2026.
 | 11 | Information disclosure | Captured traffic reveals data | Network | Metadata only; production must use HTTPS (localhost is HTTP in the demo) | Medium in demo, Low with TLS |
 | 12 | Information disclosure | Other AI browser extensions read the same page | Browser | Inventory of AI extensions reported to admin | Medium: we see them but cannot stop them |
 | 13 | Denial of service | One laptop floods the backend | Backend | Rate limit 60 requests/min/device (429); queue cap 500 | Low for one device; a botnet of registered devices needs a global limit |
+| 13b | Denial of service | One huge request (e.g. a 2 MB field) fills the database | Backend | Body cap 64 KB (413, MAX_BODY_BYTES); max length on every string and list; unknown fields rejected (422). Found by Sweethe's red team, fixed Dec 2026 | Low |
 | 14 | Denial of service | Backend down, alerts lost | Laptop | Offline queue, retry after heartbeat | Low; events older than 7 days are dropped |
 | 15 | Denial of service | User disables or removes the extension | Laptop | Heartbeat: silent > 3 min shows "possibly disabled" | Medium: production should force-install via Chrome enterprise policy |
 | 16 | Elevation of privilege | Bad request crashes or abuses the backend | Backend | Pydantic validation (422); parameterised SQL via SQLModel; container runs as non-root | Low |
-| 17 | Elevation of privilege | Anyone reads the dashboard and incident data | Dashboard / read APIs | Ports bound to 127.0.0.1 in Docker | High for production: read endpoints have no login yet - add SSO/RBAC before real use |
+| 17 | Elevation of privilege | Anyone reads the dashboard and incident data | Dashboard / read APIs | v2: every GET needs a viewer or admin token (C14); ports bound to 127.0.0.1 | Low; SSO before real use |
+| 18 | Elevation of privilege | Viewer (or anyone) loosens the rules, e.g. PAN -> allow | Settings API | Only the ADMIN token can PUT /settings (viewer 403, none 401); every change audited | Low; tokens are long-lived - SSO + short-lived tokens are future work |
+| 19 | Information disclosure | Console token stolen | Dashboard | Tokens only in .env, constant-time compare, rotate by changing .env | Medium |
+| 20 | Information disclosure | Gateway sees all AI traffic in clear text | Gateway | Inspects only AI hosts; never logs or stores text or images, only data types; runs inside the company | Medium: the gateway itself is a high-value target - harden and monitor it |
+| 21 | Tampering | Gateway's TLS inspection certificate stolen | Gateway | Company CA kept on the gateway only; standard secure-web-gateway practice | Medium |
+| 22 | Information disclosure | Screenshot text leaks because OCR misreads it | Gateway | Same detectors as text; 2x upscale and dark-mode inversion before OCR | Medium: OCR is not perfect (blurry, rotated, handwriting) - stated in the report |
+| 23 | Spoofing | Agent or app bypasses the gateway (direct internet, pinned certificates) | Network | Egress firewall allows AI APIs only via the gateway; desktop agent on endpoints | Medium |
+| 24 | Information disclosure | Local MCP config sends API keys in agent names/args | Desktop agent -> backend | Only base command names; args/env rejected (422); length + charset limits | Low |
+| 25 | Elevation of privilege | Over-privileged cloud collector credentials | Cloud scan | Read-only List/Get policy (docs/cloud_readonly_policy.json); credentials never stored | Low |
+| 26 | Repudiation | Someone runs or hides a cloud scan | Cloud scan | Admin only; scan summary written to the audit chain | Low |
+| 27 | Repudiation | Demo numbers mistaken for real cloud data | Report | Fixture mode is labelled; AWS live mode is read-only; Azure/GCP live are future work | Low |
 
 ## Known bypasses (accepted for the prototype, stated in the report)
 - Incognito windows or other browsers (fix: enterprise policy to force-install and block others)

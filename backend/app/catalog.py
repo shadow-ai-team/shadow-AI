@@ -64,3 +64,28 @@ def risk_for(entry: Optional[dict]) -> tuple[int, list[str]]:
         score += 1
         reasons.append("not approved by the company")
     return min(score, 5), reasons
+
+
+# ---------- v2 (C15): desktop AI apps (data/ai_desktop_apps.json, owner A) ----------
+DESKTOP_PATH = Path(__file__).resolve().parents[2] / "data" / "ai_desktop_apps.json"
+
+
+@lru_cache
+def load_desktop_apps() -> dict:
+    path = Path(os.getenv("DESKTOP_CATALOG_PATH", DESKTOP_PATH))
+    if not path.exists():
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return {a["id"]: a for a in json.load(f)}
+
+
+def desktop_risk(app: Optional[dict]) -> tuple[int, list[str]]:
+    """A desktop app reuses its vendor's web risk (catalog_tool); not approved +1."""
+    if app is None:
+        return 4, ["desktop app not in our catalog"]
+    entry = find_tool(app.get("catalog_tool")) if app.get("catalog_tool") else None
+    score, reasons = risk_for(entry) if entry else (3, ["vendor privacy facts not checked yet"])
+    if not app.get("approved") and not (entry and entry.get("status") == "unapproved"):
+        score += 1
+        reasons = reasons + ["desktop app not approved"]
+    return min(score, 5), reasons

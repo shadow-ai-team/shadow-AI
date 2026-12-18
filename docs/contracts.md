@@ -193,6 +193,148 @@ Scan CLI (Sweethe builds, Manishka uses):
 | 18:30 (30 min) | Merge to main, then each person demos today's work to the other two |
 | After 18:30 | Fix what broke in the merge; write 3 lines in docs/log.md |
 
+# v2 (Dec 2026): Jasmora
+
+v1 contracts C1–C10 above stay as they are. v2 adds C11–C15.
+
+## C11: Endpoint agent events (extends C6 / `POST /events`)
+
+Same signing as v1 (C7): headers `X-Device-Id`, `X-Sent-At`, `X-Signature = hex(HMAC_SHA256(device_key, sent_at + "\n" + raw_body))`, same nonce rules.
+
+New optional field on **every** event: `"surface": "browser" | "desktop"` (default `"browser"`).
+
+**a) Desktop incident**
+```json
+{ "type": "incident", "surface": "desktop", "channel": "clipboard",
+  "ai_tool": "desktop:chatgpt", "tool_status": "approved",
+  "categories": ["PAN"], "sensitivity_score": 0.7, "action": "redacted",
+  "timestamp": "2026-12-18T10:15:00Z", "nonce": "<32 hex>" }
+```
+- `channel`: `"clipboard"` (only value in v2).
+- `ai_tool`: `"desktop:" + app id` from C15.
+- `action`: `"warned" | "redacted" | "blocked"`.
+
+**b) Desktop AI app inventory** (each report **replaces** that device's list)
+```json
+{ "type": "app_inventory", "surface": "desktop",
+  "apps": [ { "id": "chatgpt", "name": "ChatGPT", "running": true } ],
+  "timestamp": "...", "nonce": "..." }
+```
+Max 50 apps. `id` must exist in C15.
+
+**c) Local agent inventory** (each report **replaces** that device's list)
+```json
+{ "type": "agent_inventory", "surface": "desktop",
+  "agents": [ { "source": "claude_desktop_mcp", "kind": "mcp_server",
+                "name": "filesystem", "command": "npx" } ],
+  "timestamp": "...", "nonce": "..." }
+```
+- `source`: `"claude_desktop_mcp" | "cursor_mcp" | "vscode_mcp" | "ollama" | "lmstudio"`
+- `kind`: `"mcp_server" | "local_model"`
+- `command`: **base name only** (`npx`, `uvx`, `node`, `python`, `docker`), or the model tag for local models (`llama3.2:3b`).
+- **Never send args, env vars, paths or tokens.** MCP configs often contain API keys.
+- Max 100 entries.
+
+## C12: Cloud AI agent record (output of B's collectors)
+```json
+{ "id": "aws:111122223333:bedrock-agent:AGT01",
+  "cloud": "aws", "account": "111122223333", "region": "ap-south-1",
+  "name": "support-bot", "kind": "bedrock_agent",
+  "identity": "arn:aws:iam::111122223333:role/support-bot-role",
+  "model": "anthropic.claude-3-haiku",
+  "permissions": { "actions": ["s3:*", "bedrock:InvokeModel"], "admin": false, "wildcard": true },
+  "data_access": [ { "type": "s3_bucket", "name": "customer-kyc-docs", "access": "write", "sensitive": true } ],
+  "findings": [ { "code": "WILDCARD_ACTION", "severity": "high", "detail": "s3:* on *" } ],
+  "owner": null, "last_seen": "2026-12-18T09:00:00Z",
+  "risk": 5, "risk_reasons": ["wildcard action +2", "writes sensitive data +1", "no owner +1"] }
+```
+- `cloud`: `"aws" | "azure" | "gcp"`
+- `kind`: `"bedrock_agent" | "lambda_ai" | "sagemaker_endpoint" | "azure_openai" | "azure_ml" | "vertex_endpoint" | "vertex_agent"`
+- Finding `code` values: `WILDCARD_ACTION`, `ADMIN_ROLE`, `DATA_WRITE`, `SENSITIVE_DATA_ACCESS`, `PUBLIC_EXPOSURE`, `CROSS_ACCOUNT_TRUST`, `PASSROLE`, `SECRETS_ACCESS`, `NO_OWNER_TAG`
+- `severity`: `"low" | "medium" | "high"`
+
+**Agent risk score (1–5):** start at 1. Then add: `ADMIN_ROLE` +2 · `WILDCARD_ACTION` +2 · `SENSITIVE_DATA_ACCESS` or `DATA_WRITE` +1 · `PUBLIC_EXPOSURE` or `CROSS_ACCOUNT_TRUST` +1 · `PASSROLE` or `SECRETS_ACCESS` +1 · `NO_OWNER_TAG` +1. Cap at 5. Each finding counts once.
+
+## C13: New API endpoints (backend v2)
+
+All **GET** endpoints (old and new) now need `Authorization: Bearer <token>` (C14). Device-signed POSTs are unchanged.
+
+| Method & path | Role | Returns |
+|---|---|---|
+| `POST /cloud/scan` body `{"mode":"fixtures"\|"live","clouds":["aws","azure","gcp"]}` | admin | `{"scanned": 12, "by_cloud": {"aws": 5, ...}}` |
+| `GET /agents?cloud=&min_risk=` | viewer | list of C12 records, highest risk first |
+| `GET /agents/{id}` | viewer | one C12 record |
+| `GET /endpoints` | viewer | `[{device_id, user_id, status, last_heartbeat, apps:[...], agents:[...], extensions:[...]}]` |
+| `GET /overview` | viewer | see below |
+| `GET /graph?days=14` | viewer | `{nodes:[{id,label,type,risk}], edges:[{source,target,label,weight}]}` |
+| `GET /auth/whoami` | viewer | `{"role": "admin"\|"viewer"}` |
+
+`/overview` returns:
+```json
+{ "browser_tools": 9, "desktop_apps": 4, "local_agents": 6, "cloud_agents": 12,
+  "incidents_7d": {"browser": 31, "desktop": 7},
+  "high_risk": [ {"kind": "cloud_agent|ai_tool|desktop_app", "id": "...", "name": "...", "risk": 5, "why": "..."} ],
+  "devices": {"online": 6, "possibly_disabled": 1},
+  "audit_ok": true }
+```
+
+**Graph node `type`:** `"device" | "cloud_agent" | "data" | "ai_tool"`. **Edges:**
+
+- `device → data` (label = category, weight = incident count)
+- `data → ai_tool` (browser site or `desktop:` app)
+- `cloud_agent → data` (label = `read` / `write`; data = bucket / store name)
+- `cloud_agent → ai_tool` (the model)
+
+Device nodes use `user_id` (the keyed hash), **never** an email.
+
+## C14: Console login (closes the v1 "no login" limit)
+
+- `.env` holds `ADMIN_TOKEN` and `VIEWER_TOKEN`: long random strings, never committed. `.env.example` shows placeholders.
+- Missing or wrong token → **401**. Viewer calling an admin route → **403**.
+- Compare tokens with `hmac.compare_digest` (constant time).
+- The dashboard asks for the token on a login screen (kept in `st.session_state`), or reads `CONSOLE_TOKEN` from the environment in Docker.
+
+## C15: Desktop AI app catalog: `data/ai_desktop_apps.json` (owner A, read by B)
+```json
+[ { "id": "chatgpt", "name": "ChatGPT", "vendor": "OpenAI",
+    "process_names": ["ChatGPT.exe", "ChatGPT"], "window_hints": ["ChatGPT"],
+    "approved": true, "catalog_tool": "chatgpt.com" } ]
+```
+Include at least: chatgpt, claude, copilot (Windows), cursor, vscode (Copilot), windsurf, perplexity, ollama, lmstudio, notion (AI), zoom (AI companion), slack (AI). `catalog_tool` links to the v1 `data/ai_catalog.json` entry so the **vendor risk score is reused**.
+
+
+## C16. Gateway events (added 18 Dec after the Accenture MD's feedback)
+
+The gateway (folder `gateway/`) registers once like a device and signs its events exactly as in C7.
+- Every event may carry `"surface": "browser" | "gateway" | "desktop"` (default browser).
+- `"channel": "text" | "image" | "clipboard"`: image = found inside a screenshot by OCR.
+- Gateway incidents have no user (one gateway serves everyone); user mapping via proxy/SSO login is future work.
+- Screenshots: sensitive words are **blacked out** in the image (redact/block categories) and the
+  cleaned image is sent on; on an unapproved/blocked tool the upload is blocked instead.
+- `GET /device/policy` (signed, empty body) returns the current settings (C17) for the gateway and the extension.
+
+## C17. Settings (admin only)
+
+| Method & path | Role | Body / returns |
+|---|---|---|
+| `GET /settings` | viewer | `{rules:{CATEGORY: allow\|warn\|redact\|block}, unapproved_tool_with_any_sensitive, default, tool_status:{domain: approved\|unapproved\|blocked}, updated_at}` |
+| `PUT /settings` | **admin** (viewer 403) | any of `rules`, `unapproved_tool_with_any_sensitive`, `tool_status`; unknown keys 422 → `{ok, changed:[...], settings}` |
+| `GET /settings/history` | viewer | `[{timestamp, by, changed:[...]}]` |
+
+Every change is a `settings_change` entry in the audit chain. `tool_status` overrides the catalog everywhere (inventory, gateway, extension).
+
+## C18. AI agents seen at the gateway
+
+Agents (scripts, bots, LangChain apps) calling AI APIs (api.openai.com, api.anthropic.com, Bedrock,
+Azure OpenAI, Gemini API ...) are recorded as `type: "agent_call"` events:
+`{ai_tool: "<api host>", agent: "<sdk> @ <client ip>", model, categories, action, surface:"gateway"}`.
+`agent` max 80 chars `[A-Za-z0-9._:@ /()-]`, `model` max 80 chars. The agent's own API key is never sent.
+
+`GET /ai-agents` (viewer) → `[{agent, calls, apis, models, data_types:{CATEGORY:n}, redacted, blocked, risk, risk_reasons, last_seen}]`.
+Risk: start 1; sends secrets +2; sends personal data +1; uses an AI API not in the catalog +1; cap 5.
+
+`/overview` also returns `gateway_agents` and `incidents_7d.gateway`; `/graph` adds `ai_agent` nodes.
+
 ## Change log
 
 | Date | Change | Agreed by |
@@ -202,3 +344,6 @@ Scan CLI (Sweethe builds, Manishka uses):
 | 2026-12-07 | C6 also accepts kind "register" and "device_info" (from the registration page only). | Jhanavi |
 | 2026-12-07 | C5: optional fields source, notes, checked added for researched tools. | Jhanavi |
 | 2026-12-10 | C5: retention_class added. C8: /catalog, risk + risk_reasons on /inventory, 429 rate limit, ext_inventory replaces the device's list, audit reason text. | Jhanavi |
+| 2026-12-15 | C7/C8 hardened after Sweethe's red team: request body max 64 KB (413); unknown fields rejected (422) on /register, /events, /heartbeat; extension_version max 32 chars; ai_tool must be a lower-case domain name (max 253); categories max 17; extensions max 200 (id max 64, name max 120); enroll_code max 64. The extension already sends exactly these fields, so no change for A or C. | Jhanavi |
+| 2026-12-18 | v2: added C11–C15 (endpoint agent events, cloud AI agent record, new API endpoints, console login, desktop AI app catalog). Console login (C14) is live: every GET except /health needs a Bearer token. | Jhanavi |
+| 2026-12-18 | v2: C16 gateway events (surface, channel, screenshot black-out, /device/policy), C17 admin-only settings, C18 AI agents at the gateway (/ai-agents). Desktop events (C11), cloud scan (C12), /endpoints, /overview, /graph implemented. | Jhanavi |

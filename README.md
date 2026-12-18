@@ -23,12 +23,22 @@ uvicorn app.main:app --reload     # then open http://localhost:8000/health
 pytest                            # run the tests
 ```
 
+## v2 (Jasmora) quick start
+
+- `backend/.env` needs `ADMIN_TOKEN` and `VIEWER_TOKEN` (32+ characters each) besides `SERVER_PEPPER`.
+  The dashboard and every GET call send `Authorization: Bearer <token>`.
+- The database changed in v2: run `python seed.py --reset` once (we don't migrate).
+- `python -m cloud.scan --mode fixtures` lists the 12 demo cloud AI agents.
+- Gateway (no install on laptops, screenshots, AI agents): see `gateway/README.md`.
+
 ## Run everything with Docker (backend + dashboard)
 
 ```powershell
-copy backend\.env.example backend\.env    # then set SERVER_PEPPER
-docker compose up --build
+copy backend\.env.example backend\.env    # then set SERVER_PEPPER, ADMIN_TOKEN, VIEWER_TOKEN
+docker compose --env-file backend/.env up --build
 ```
+- `--env-file` lets compose hand the dashboard ONLY the viewer token (`CONSOLE_TOKEN`);
+  the pepper and the admin token stay in the backend container.
 - Backend: http://localhost:8000/docs
 - Dashboard: http://localhost:8501
 - Both are bound to 127.0.0.1, so only this laptop can reach them.

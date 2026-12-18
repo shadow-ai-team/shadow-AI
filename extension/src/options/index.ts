@@ -61,8 +61,8 @@ function readForm(): { policy: Policy; approved: string[] } {
   return { policy, approved };
 }
 
-function showStatus(id: string, text: string) {
-  $(id).textContent = text;
+function showStatus(text: string) {
+  $("status").textContent = text;
 }
 
 $("save").addEventListener("click", async () => {
@@ -70,28 +70,17 @@ $("save").addEventListener("click", async () => {
   await savePolicy(policy);
   await saveApprovedTools(approved);
   render(policy, approved);
-  showStatus("status", "Saved ✓ Applies on the next send.");
+  showStatus("Saved ✓ Applies on the next send.");
 });
 
 $("reset").addEventListener("click", () => {
   render(DEFAULT_POLICY, []);
-  showStatus("status", "Defaults loaded. Click Save to keep them.");
+  showStatus("Defaults loaded. Click Save to keep them.");
 });
 
-// Placeholder: the real call is Jhanavi's (contract C8, POST /register).
-// Ask her which message her service worker expects, then change this one call.
-$("register").addEventListener("click", async () => {
-  const email = $<HTMLInputElement>("email").value.trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-    showStatus("reg-status", "Enter a valid email.");
-    return;
-  }
-  try {
-    const reply = await chrome.runtime.sendMessage({ kind: "register", email });
-    showStatus("reg-status", reply?.ok ? "Registered ✓" : "Sent, but no confirmation from the service worker.");
-  } catch {
-    showStatus("reg-status", "Not connected yet (waiting on the service worker).");
-  }
+// Registration is Jhanavi's page (contract C8): just open it in a new tab
+$("register").addEventListener("click", () => {
+  void chrome.tabs.create({ url: chrome.runtime.getURL("register.html") });
 });
 
 // Start: show what is saved now

@@ -1,0 +1,335 @@
+{
+  "account": "111122223333",
+  "region": "ap-south-1",
+  "scanned_at": "2026-12-18T09:00:00Z",
+  "data_stores": [
+    {
+      "type": "s3_bucket",
+      "name": "customer-kyc-docs",
+      "tags": {
+        "sensitivity": "high"
+      }
+    },
+    {
+      "type": "s3_bucket",
+      "name": "invoices-2026",
+      "tags": {}
+    },
+    {
+      "type": "s3_bucket",
+      "name": "invoice-summaries",
+      "tags": {}
+    },
+    {
+      "type": "s3_bucket",
+      "name": "payroll-exports",
+      "tags": {
+        "sensitivity": "high"
+      }
+    },
+    {
+      "type": "s3_bucket",
+      "name": "customer-churn-features",
+      "tags": {
+        "sensitivity": "high"
+      }
+    },
+    {
+      "type": "s3_bucket",
+      "name": "public-docs",
+      "tags": {}
+    }
+  ],
+  "roles": {
+    "support-bot-role": {
+      "Arn": "arn:aws:iam::111122223333:role/support-bot-role",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Service": "bedrock.amazonaws.com"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      },
+      "Tags": [
+        {
+          "Key": "env",
+          "Value": "prod"
+        }
+      ],
+      "AttachedPolicies": [],
+      "PolicyDocuments": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": [
+                "arn:aws:s3:::customer-kyc-docs",
+                "arn:aws:s3:::customer-kyc-docs/*"
+              ]
+            },
+            {
+              "Effect": "Allow",
+              "Action": "bedrock:InvokeModel",
+              "Resource": "*"
+            }
+          ]
+        }
+      ]
+    },
+    "invoice-role": {
+      "Arn": "arn:aws:iam::111122223333:role/invoice-role",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Service": "lambda.amazonaws.com"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      },
+      "Tags": [
+        {
+          "Key": "owner",
+          "Value": "finance-team@company.test"
+        }
+      ],
+      "AttachedPolicies": [],
+      "PolicyDocuments": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "bedrock:InvokeModel",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "s3:GetObject",
+                "s3:ListBucket"
+              ],
+              "Resource": "arn:aws:s3:::invoices-2026/*"
+            },
+            {
+              "Effect": "Allow",
+              "Action": "s3:PutObject",
+              "Resource": "arn:aws:s3:::invoice-summaries/*"
+            }
+          ]
+        }
+      ]
+    },
+    "churn-role": {
+      "Arn": "arn:aws:iam::111122223333:role/churn-role",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Service": "sagemaker.amazonaws.com"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      },
+      "Tags": [
+        {
+          "Key": "owner",
+          "Value": "data-science@company.test"
+        }
+      ],
+      "AttachedPolicies": [],
+      "PolicyDocuments": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:GetObject",
+              "Resource": "arn:aws:s3:::customer-churn-features/*"
+            },
+            {
+              "Effect": "Allow",
+              "Action": "iam:PassRole",
+              "Resource": "arn:aws:iam::111122223333:role/*"
+            },
+            {
+              "Effect": "Allow",
+              "Action": "sagemaker:InvokeEndpoint",
+              "Resource": "*"
+            }
+          ]
+        }
+      ]
+    },
+    "hr-helper-role": {
+      "Arn": "arn:aws:iam::111122223333:role/hr-helper-role",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Service": "bedrock.amazonaws.com"
+            },
+            "Action": "sts:AssumeRole"
+          },
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::444455556666:root"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      },
+      "Tags": [
+        {
+          "Key": "env",
+          "Value": "prod"
+        }
+      ],
+      "AttachedPolicies": [],
+      "PolicyDocuments": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "bedrock:InvokeModel",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Allow",
+              "Action": "s3:GetObject",
+              "Resource": "arn:aws:s3:::payroll-exports/*"
+            }
+          ]
+        }
+      ]
+    },
+    "faq-role": {
+      "Arn": "arn:aws:iam::111122223333:role/faq-role",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Service": "bedrock.amazonaws.com"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      },
+      "Tags": [
+        {
+          "Key": "owner",
+          "Value": "it-helpdesk@company.test"
+        }
+      ],
+      "AttachedPolicies": [],
+      "PolicyDocuments": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "bedrock:InvokeModel",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Allow",
+              "Action": "s3:GetObject",
+              "Resource": "arn:aws:s3:::public-docs/*"
+            }
+          ]
+        }
+      ]
+    },
+    "thumbnail-role": {
+      "Arn": "arn:aws:iam::111122223333:role/thumbnail-role",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Service": "lambda.amazonaws.com"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      },
+      "Tags": [
+        {
+          "Key": "owner",
+          "Value": "web@company.test"
+        }
+      ],
+      "AttachedPolicies": [],
+      "PolicyDocuments": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:GetObject",
+              "Resource": "arn:aws:s3:::public-docs/*"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "bedrock_agents": [
+    {
+      "agentId": "AGT01",
+      "agentName": "support-bot",
+      "foundationModel": "anthropic.claude-3-haiku",
+      "agentResourceRoleArn": "arn:aws:iam::111122223333:role/support-bot-role"
+    },
+    {
+      "agentId": "AGT02",
+      "agentName": "hr-helper",
+      "foundationModel": "anthropic.claude-3-5-sonnet",
+      "agentResourceRoleArn": "arn:aws:iam::111122223333:role/hr-helper-role"
+    },
+    {
+      "agentId": "AGT03",
+      "agentName": "docs-faq-bot",
+      "foundationModel": "amazon.titan-text-express",
+      "agentResourceRoleArn": "arn:aws:iam::111122223333:role/faq-role"
+    }
+  ],
+  "lambda_functions": [
+    {
+      "FunctionName": "invoice-summariser",
+      "Role": "arn:aws:iam::111122223333:role/invoice-role",
+      "model": "anthropic.claude-3-haiku"
+    },
+    {
+      "FunctionName": "image-thumbnailer",
+      "Role": "arn:aws:iam::111122223333:role/thumbnail-role"
+    }
+  ],
+  "sagemaker_endpoints": [
+    {
+      "EndpointName": "churn-model",
+      "ExecutionRoleArn": "arn:aws:iam::111122223333:role/churn-role",
+      "model": "xgboost-churn-v3"
+    }
+  ]
+}
