@@ -1,0 +1,76 @@
+{
+  "images": 50,
+  "seed": 11,
+  "sensitive_values": 125,
+  "pct_sensitive_blacked_out": 93.6,
+  "clean_words": 1088,
+  "pct_clean_words_readable": 100.0,
+  "avg_seconds_per_image": 1.091,
+  "p95_seconds_per_image": 1.518,
+  "by_data_type": {
+    "OPENAI_KEY": "23/31",
+    "AWS_KEY": "27/27",
+    "AADHAAR": "24/24",
+    "PAN": "20/20",
+    "CREDIT_CARD": "23/23"
+  },
+  "by_theme_and_font": {
+    "dark 16px": "21/22",
+    "dark 22px": "18/20",
+    "dark 30px": "17/19",
+    "light 16px": "24/25",
+    "light 22px": "20/21",
+    "light 30px": "17/18"
+  },
+  "missed": [
+    {
+      "image": 1,
+      "kind": "OPENAI_KEY",
+      "theme": "dark",
+      "size": 16
+    },
+    {
+      "image": 8,
+      "kind": "OPENAI_KEY",
+      "theme": "light",
+      "size": 22
+    },
+    {
+      "image": 11,
+      "kind": "OPENAI_KEY",
+      "theme": "dark",
+      "size": 30
+    },
+    {
+      "image": 15,
+      "kind": "OPENAI_KEY",
+      "theme": "dark",
+      "size": 22
+    },
+    {
+      "image": 17,
+      "kind": "OPENAI_KEY",
+      "theme": "dark",
+      "size": 30
+    },
+    {
+      "image": 21,
+      "kind": "OPENAI_KEY",
+      "theme": "dark",
+      "size": 22
+    },
+    {
+      "image": 42,
+      "kind": "OPENAI_KEY",
+      "theme": "light",
+      "size": 16
+    },
+    {
+      "image": 46,
+      "kind": "OPENAI_KEY",
+      "theme": "light",
+      "size": 30
+    }
+  ],
+  "note": "All screenshots are fake and generated on the fly (fake PAN, Aadhaar, card, AWS and OpenAI keys). Black-out is measured on the output pixels; clean words count as readable if their pixels are unchanged."
+}

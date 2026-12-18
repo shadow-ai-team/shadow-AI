@@ -78,3 +78,31 @@ On the development set, the 40 obfuscated rows go from 40/40 items caught to 10/
 - Fake keys copy the shape of real ones, not the exact alphabet. For example, only some fake AWS keys use the real base-32 alphabet. A baseline that scores low on a key type may be reacting to that.
 - 300 prompts is small. Differences of a point or two are noise.
 - Redaction quality (how much sensitive text is left after redaction, and how useful the text stays) is not measured yet. It needs a `--redact` option in the scan CLI.
+## v2: screenshots and cloud AI agents
+
+Two new measurements for the gateway and the cloud scan. Everything is fake and generated on the fly.
+
+### Screenshot black-out (`python eval/screenshot_eval.py`)
+
+50 fake screenshots (seed 11): fake PAN, Aadhaar, card numbers, AWS and OpenAI keys, in light and dark mode at 16, 22 and 30 px, mixed with ordinary sentences. The gateway's `image_redact.py` runs on each with the default policy. We know where every word was drawn, so we measure the **output picture**: a value counts as blacked out only if every part of it is one flat colour afterwards; a clean word counts as readable if its pixels are unchanged.
+
+| Measure | Result |
+|---|---|
+| Sensitive values blacked out | **93.6%** (117 of 125) |
+| Clean words left readable | **100.0%** of 1088 |
+| Average time per image | **1.1 s** (95th percentile 1.5 s) |
+
+By data type: OPENAI_KEY 23/31, AWS_KEY 27/27, AADHAAR 24/24, PAN 20/20, CREDIT_CARD 23/23.
+By mode and font: dark 16px 21/22, dark 22px 18/20, dark 30px 17/19, light 16px 24/25, light 22px 20/21, light 30px 17/18.
+
+What the misses were: all 8 were long OpenAI keys. The OCR stopped reading before the end of the key, so the last few characters stayed visible. Every PAN, Aadhaar, card number and AWS key was fully hidden. That is a real gap to fix, not measurement noise; small fonts (16 px) show the most misses.
+
+### Cloud AI agents (`python eval/cloud_eval.py`)
+
+`python -m cloud.scan --mode fixtures` against `data/cloud_fixtures/expected_findings.json`: 12 agents, 22 planted findings. Precision **100.0%**, recall **100.0%** (false positives 0, false negatives 0). **This is on planted fixtures**, so it shows the rules do what we designed, not that they will find everything in a real AWS, Azure or GCP account.
+
+### Limits of these two
+
+- Screenshots are clean, machine-drawn text in one font. Real screenshots (browser chrome, compression, mixed fonts, low contrast) are harder, so expect lower numbers.
+- The black-out check looks at pixels; it does not re-read the cleaned image with OCR.
+- Cloud numbers come from 12 fixtures we wrote ourselves.

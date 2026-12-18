@@ -7,6 +7,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY .streamlit/ /app/.streamlit/
 COPY dashboard/ /app/dashboard/
 COPY docs/compliance_mapping.md /app/docs/compliance_mapping.md
+COPY results/screenshot_eval.json results/cloud_eval.json /app/results/
 RUN useradd --create-home --uid 10001 appuser
 USER appuser
 EXPOSE 8501

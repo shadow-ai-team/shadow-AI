@@ -607,6 +607,39 @@ def page_settings():
         show_table(h[["when (IST)", "by", "changed"]])
 
 
+def page_evaluation():
+    hero("Measured, not claimed", "Evaluation", "Results of our own tests on fake data. Re-run them with the commands shown.")
+    res = Path(__file__).resolve().parent.parent / "results"
+    shot, cloud = res / "screenshot_eval.json", res / "cloud_eval.json"
+    if not shot.exists() and not cloud.exists():
+        st.info("No result files yet. Run `python eval/screenshot_eval.py` and `python eval/cloud_eval.py` first.")
+        return
+    if shot.exists():
+        s = json.loads(shot.read_text(encoding="utf-8"))
+        st.subheader("Screenshot black-out (gateway)")
+        a, b, c = st.columns(3)
+        a.metric("Sensitive values blacked out", f"{s['pct_sensitive_blacked_out']}%")
+        b.metric("Clean words left readable", f"{s['pct_clean_words_readable']}%")
+        c.metric("Average time per image", f"{s['avg_seconds_per_image']} s")
+        st.caption(f"{s['images']} fake screenshots, {s['sensitive_values']} fake sensitive values, light and dark mode, "
+                   "three font sizes. `python eval/screenshot_eval.py`")
+        left, right = st.columns(2)
+        left.write("**By data type** (blacked out / total)"); left.write(s["by_data_type"])
+        right.write("**By mode and font**"); right.write(s["by_theme_and_font"])
+        if s.get("missed"):
+            st.warning(f"{len(s['missed'])} values were not fully hidden, mostly the last characters of long API keys "
+                       "at small font sizes. This is the known gap we are fixing.")
+    if cloud.exists():
+        k = json.loads(cloud.read_text(encoding="utf-8"))
+        st.subheader("Cloud AI agents")
+        a, b, c = st.columns(3)
+        a.metric("Precision", f"{k['precision_pct']}%")
+        b.metric("Recall", f"{k['recall_pct']}%")
+        c.metric("Agents scanned", k["agents_scanned"])
+        st.caption("Measured on planted fixtures (fake agents we built the answers for), so it shows the rules work "
+                   "as designed, not that they catch everything in a real cloud account. `python eval/cloud_eval.py`")
+
+
 PAGES = {
     "Overview": page_overview,
     "Incidents": page_incidents,
@@ -618,6 +651,7 @@ PAGES = {
     "Trends": page_trends,
     "Devices": page_devices,
     "Compliance report": page_compliance,
+    "Evaluation": page_evaluation,
     "Settings": page_settings,   # admin only: hidden for viewers
 }
 
