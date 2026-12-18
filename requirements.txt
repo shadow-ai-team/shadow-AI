@@ -4,3 +4,4 @@ streamlit
 plotly
 requests
 pytest
+pyvis>=0.3.2

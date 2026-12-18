@@ -8,7 +8,7 @@ from pathlib import Path
 
 from helpers import (
     all_categories, apply_filters, category_counts, incidents_frame,
-    parse_mapping, per_day_by_action, report_markdown, report_summary, tool_counts,
+    ist_text, short_id, agents_frame, filter_agents, tool_rows, settings_rows, parse_mapping, per_day_by_action, report_markdown, report_summary, tool_counts,
 )
 
 RECORDS = [
@@ -49,7 +49,9 @@ def test_date_range_is_inclusive():
     df = frame()
     assert ids(apply_filters(df, start=date(2026, 12, 2))) == [2, 3]
     assert ids(apply_filters(df, end=date(2026, 12, 1))) == [1]
-    assert ids(apply_filters(df, start=date(2026, 12, 2), end=date(2026, 12, 2))) == [2, 3]
+    # record 3 is 23:30 UTC on 2 Dec = 05:00 IST on 3 Dec, so it belongs to 3 Dec here
+    assert ids(apply_filters(df, start=date(2026, 12, 2), end=date(2026, 12, 2))) == [2]
+    assert ids(apply_filters(df, start=date(2026, 12, 3), end=date(2026, 12, 3))) == [3]
 
 
 def test_counts():
@@ -97,3 +99,44 @@ def test_report_summary_and_markdown():
     assert "Incidents: 3" in md and "| 1 | A | B | C | D | E |" in md
     empty = report_summary(incidents_frame([]))
     assert empty["total"] == 0 and "Incidents: 0" in report_markdown(empty, parse_mapping(""), "a", "b")
+
+def test_times_are_shown_in_ist():
+    # 08:17 UTC is 13:47 in India (UTC+05:30, no daylight saving)
+    assert list(ist_text(["2026-12-08T08:17:00Z"])) == ["2026-12-08 13:47 IST"]
+    assert list(ist_text(["not a time", None])) == ["", ""]
+    df = frame()
+    assert df["time_ist"].iloc[0] == "2026-12-01 15:30 IST"
+    assert str(df["day"].iloc[2]) == "2026-12-03"       # 23:30 UTC rolls into the next IST day
+
+
+def test_old_records_count_as_browser_and_users_are_shortened():
+    df = frame()
+    assert set(df["surface"]) == {"browser"}
+    assert short_id("u-8c1e4b2a9f00112233445566778899aa") == "u-8c1e…"
+    assert short_id(None) == ""
+
+
+def test_surface_and_channel_filters():
+    recs = [dict(r) for r in RECORDS]
+    recs[0].update(surface="gateway", channel="image")
+    recs[1].update(surface="desktop", channel="clipboard")
+    df = incidents_frame(recs)
+    assert list(apply_filters(df, surfaces=["gateway"])["id"]) == [1]
+    assert list(apply_filters(df, channels=["clipboard"])["id"]) == [2]
+    assert list(apply_filters(df, surfaces=["browser"])["id"]) == [3]
+
+
+def test_cloud_agent_filters():
+    recs = [{"id": "a", "cloud": "aws", "risk": 5, "data_access": [{"sensitive": True}, {"sensitive": False}]},
+            {"id": "b", "cloud": "gcp", "risk": 2, "data_access": []}]
+    df = agents_frame(recs)
+    assert list(df["sensitive_data"]) == [1, 0]
+    assert list(filter_agents(df, clouds=["aws"])["id"]) == ["a"]
+    assert list(filter_agents(df, min_risk=3)["id"]) == ["a"]
+
+
+def test_tool_rows_apply_admin_override():
+    rows = tool_rows([{"domain": "x.com", "name": "X", "status": "unapproved"}],
+                     [{"ai_tool": "y.com", "name": "Y", "status": "approved"}], {"x.com": "blocked"})
+    assert dict(zip(rows["domain"], rows["status"])) == {"x.com": "blocked", "y.com": "approved"}
+    assert dict(zip(settings_rows({"rules": {"PAN": "redact"}})["data type"], ["x"])) == {"PAN": "x"}
