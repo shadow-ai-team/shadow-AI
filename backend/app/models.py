@@ -29,6 +29,10 @@ class Event(SQLModel, table=True):
     reason_code: Optional[str] = None                 # business_need | false_positive | other
     needs_review: bool = False
     extension_version: str = "unknown"
+    surface: str = "browser"                          # v2: browser | gateway
+    channel: Optional[str] = None                     # v2: text | image (screenshot, via OCR)
+    agent: Optional[str] = Field(default=None, index=True)  # v2: which AI agent (agent_call)
+    model: Optional[str] = None                       # v2: which model it called
     timestamp: datetime = Field(index=True)           # when it happened (from the device)
     received_at: datetime                             # when the server got it
 
@@ -55,3 +59,50 @@ class ExtensionSeen(SQLModel, table=True):
     ext_id: str
     name: str
     last_reported: datetime
+
+
+class Setting(SQLModel, table=True):
+    """v2 (C17): admin-controlled settings, stored as JSON under a key ("policy")."""
+    key: str = Field(primary_key=True)
+    value: str                                        # JSON
+    updated_at: datetime
+
+
+class DesktopAppSeen(SQLModel, table=True):
+    """v2 (C11): desktop AI apps on each device (replaced by each app_inventory)."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    device_id: str = Field(index=True)
+    app_id: str
+    name: str
+    running: bool = False
+    seen_at: datetime
+
+
+class LocalAgentSeen(SQLModel, table=True):
+    """v2 (C11): local AI agents (MCP servers, local models) on each device."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    device_id: str = Field(index=True)
+    source: str
+    kind: str
+    name: str
+    command: str
+    seen_at: datetime
+
+
+class CloudAgent(SQLModel, table=True):
+    """v2 (C12): an AI agent found in AWS / Azure / GCP. Lists are stored as JSON text."""
+    id: str = Field(primary_key=True)
+    cloud: str = Field(index=True)
+    account: str
+    region: str
+    name: str
+    kind: str
+    identity: str
+    model: Optional[str] = None
+    permissions: str = "{}"
+    data_access: str = "[]"
+    findings: str = "[]"
+    owner: Optional[str] = None
+    last_seen: str = ""
+    risk: int = Field(default=1, index=True)
+    risk_reasons: str = "[]"

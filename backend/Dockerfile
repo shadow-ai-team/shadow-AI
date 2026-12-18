@@ -14,6 +14,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/ /app/backend/
 COPY data/ai_catalog.json /app/data/ai_catalog.json
+COPY data/ai_desktop_apps.json /app/data/ai_desktop_apps.json
+COPY data/cloud_fixtures/ /app/data/cloud_fixtures/
 
 # Run as a normal user, not root (least privilege)
 RUN useradd --create-home --uid 10001 appuser && mkdir -p /db && chown appuser /db

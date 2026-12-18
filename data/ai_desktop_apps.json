@@ -1,0 +1,14 @@
+[
+  {"id": "chatgpt", "name": "ChatGPT", "vendor": "OpenAI", "process_names": ["ChatGPT.exe", "ChatGPT"], "window_hints": ["ChatGPT"], "approved": true, "catalog_tool": "chatgpt.com"},
+  {"id": "claude", "name": "Claude", "vendor": "Anthropic", "process_names": ["Claude.exe", "Claude"], "window_hints": ["Claude"], "approved": true, "catalog_tool": "claude.ai"},
+  {"id": "copilot", "name": "Microsoft Copilot (Windows)", "vendor": "Microsoft", "process_names": ["Copilot.exe", "M365Copilot.exe"], "window_hints": ["Copilot"], "approved": true, "catalog_tool": "copilot.microsoft.com"},
+  {"id": "cursor", "name": "Cursor", "vendor": "Anysphere", "process_names": ["Cursor.exe", "Cursor"], "window_hints": ["Cursor"], "approved": false, "catalog_tool": null},
+  {"id": "vscode", "name": "VS Code (Copilot)", "vendor": "Microsoft", "process_names": ["Code.exe", "code"], "window_hints": ["Visual Studio Code"], "approved": true, "catalog_tool": "copilot.microsoft.com"},
+  {"id": "windsurf", "name": "Windsurf", "vendor": "Codeium", "process_names": ["Windsurf.exe", "windsurf"], "window_hints": ["Windsurf"], "approved": false, "catalog_tool": null},
+  {"id": "perplexity", "name": "Perplexity", "vendor": "Perplexity AI", "process_names": ["Perplexity.exe", "Perplexity"], "window_hints": ["Perplexity"], "approved": false, "catalog_tool": "perplexity.ai"},
+  {"id": "ollama", "name": "Ollama (local models)", "vendor": "Ollama", "process_names": ["ollama.exe", "ollama", "ollama app.exe"], "window_hints": [], "approved": false, "catalog_tool": null},
+  {"id": "lmstudio", "name": "LM Studio (local models)", "vendor": "Element Labs", "process_names": ["LM Studio.exe", "LM Studio"], "window_hints": ["LM Studio"], "approved": false, "catalog_tool": null},
+  {"id": "notion", "name": "Notion (AI)", "vendor": "Notion Labs", "process_names": ["Notion.exe", "Notion"], "window_hints": ["Notion"], "approved": false, "catalog_tool": null},
+  {"id": "zoom", "name": "Zoom (AI Companion)", "vendor": "Zoom", "process_names": ["Zoom.exe", "zoom.us"], "window_hints": ["Zoom"], "approved": true, "catalog_tool": null},
+  {"id": "slack", "name": "Slack (AI)", "vendor": "Salesforce", "process_names": ["slack.exe", "Slack"], "window_hints": ["Slack"], "approved": true, "catalog_tool": null}
+]

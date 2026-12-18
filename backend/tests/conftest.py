@@ -2,6 +2,11 @@
 import os
 
 os.environ.setdefault("SERVER_PEPPER", "test-pepper-not-secret")
+# v2 (C14): console tokens for the tests (fake, only used here)
+ADMIN = "test-admin-token-0123456789abcdefghijklmn"
+VIEWER = "test-viewer-token-0123456789abcdefghijklm"
+os.environ["ADMIN_TOKEN"] = ADMIN
+os.environ["VIEWER_TOKEN"] = VIEWER
 
 import pytest
 from fastapi.testclient import TestClient
@@ -27,7 +32,8 @@ def client():
 
     app.dependency_overrides[get_session] = override
     limiter.reset()
-    with TestClient(app) as c:
+    # Every test client logs in as a viewer by default (C14).
+    with TestClient(app, headers={"Authorization": f"Bearer {VIEWER}"}) as c:
         yield c
     app.dependency_overrides.clear()
 

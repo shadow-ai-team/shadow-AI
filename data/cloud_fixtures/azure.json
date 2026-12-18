@@ -1,0 +1,110 @@
+{
+  "subscription": "contoso-demo-sub",
+  "scanned_at": "2026-12-18T09:00:00Z",
+  "data_stores": [
+    {
+      "type": "storage_account",
+      "name": "customertransactions",
+      "tags": {
+        "sensitivity": "high"
+      }
+    },
+    {
+      "type": "storage_account",
+      "name": "meetingnotes",
+      "tags": {}
+    },
+    {
+      "type": "storage_account",
+      "name": "companypolicies",
+      "tags": {}
+    }
+  ],
+  "resources": [
+    {
+      "name": "contoso-gpt",
+      "kind": "azure_openai",
+      "location": "centralindia",
+      "model": "gpt-4o",
+      "tags": {},
+      "identity": {
+        "principalId": "pid-gpt"
+      },
+      "properties": {
+        "publicNetworkAccess": "Enabled"
+      }
+    },
+    {
+      "name": "fraud-ml",
+      "kind": "azure_ml",
+      "location": "centralindia",
+      "model": "fraud-detector-v2",
+      "tags": {
+        "Owner": "risk-team@company.test"
+      },
+      "identity": {
+        "principalId": "pid-ml"
+      },
+      "properties": {
+        "publicNetworkAccess": "Enabled"
+      }
+    },
+    {
+      "name": "meeting-notes-bot",
+      "kind": "azure_openai",
+      "location": "centralindia",
+      "model": "gpt-4o-mini",
+      "tags": {
+        "owner": "collab@company.test"
+      },
+      "identity": {
+        "principalId": "pid-notes"
+      },
+      "properties": {
+        "publicNetworkAccess": "Disabled"
+      }
+    },
+    {
+      "name": "policy-qa",
+      "kind": "azure_openai",
+      "location": "southindia",
+      "model": "gpt-4o-mini",
+      "tags": {
+        "owner": "hr-ops@company.test"
+      },
+      "identity": {
+        "principalId": "pid-qa"
+      },
+      "properties": {
+        "publicNetworkAccess": "Disabled"
+      }
+    }
+  ],
+  "roleAssignments": [
+    {
+      "principalId": "pid-gpt",
+      "roleDefinitionName": "Contributor",
+      "scope": "/subscriptions/contoso-demo-sub"
+    },
+    {
+      "principalId": "pid-ml",
+      "roleDefinitionName": "Key Vault Secrets User",
+      "scope": "/subscriptions/contoso-demo-sub/resourceGroups/rg-ai/providers/Microsoft.KeyVault/vaults/kv-payments"
+    },
+    {
+      "principalId": "pid-ml",
+      "roleDefinitionName": "Storage Blob Data Reader",
+      "scope": "/subscriptions/contoso-demo-sub/resourceGroups/rg-ai/providers/Microsoft.Storage/storageAccounts/customertransactions"
+    },
+    {
+      "principalId": "pid-notes",
+      "roleDefinitionName": "Storage Blob Data Contributor",
+      "scope": "/subscriptions/contoso-demo-sub/resourceGroups/rg-ai/providers/Microsoft.Storage/storageAccounts/meetingnotes"
+    },
+    {
+      "principalId": "pid-qa",
+      "roleDefinitionName": "Storage Blob Data Reader",
+      "scope": "/subscriptions/contoso-demo-sub/resourceGroups/rg-ai/providers/Microsoft.Storage/storageAccounts/companypolicies"
+    }
+  ]
+}
