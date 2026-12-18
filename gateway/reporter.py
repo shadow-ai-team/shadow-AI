@@ -57,6 +57,9 @@ class Reporter:
             self.device = json.loads(CRED_FILE.read_text())
             return
         body = {"email": os.getenv("GATEWAY_ID", "gateway@jasmora.local"), "extension_version": VERSION}
+        if os.getenv("GATEWAY_CODE"):
+            # C19: registered as a GATEWAY, so the backend accepts who-sent-it (user_email)
+            body.update(kind="gateway", gateway_code=os.environ["GATEWAY_CODE"])
         if os.getenv("ENROLL_CODE"):
             body["enroll_code"] = os.environ["ENROLL_CODE"]
         r = client.post(f"{self.backend}/register", json=body)

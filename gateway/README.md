@@ -47,6 +47,16 @@ that it left the company already blacked out. Off by default: Jasmora never stor
 Environment (optional): `JASMORA_BACKEND` (default http://localhost:8000), `ENROLL_CODE`,
 `GATEWAY_IMAGE_MODE=black|blur`, `TESSERACT_CMD`.
 
+## Per-person identity (who sent it)
+
+1. Backend `.env` and the gateway window both need the same `GATEWAY_CODE` (32+ random characters):
+   `$env:GATEWAY_CODE = "<same value as in backend/.env>"` before starting the gateway.
+2. Make logins (fake people for the demo): `python make_users.py ravi@company.test` (asks for a password).
+3. Start with a login required: `mitmdump -s jasmora_addon.py --listen-port 8080 --proxyauth @users.htpasswd`.
+4. Chrome asks for a username and password once. Every incident is then filed under that person's keyed id
+   (`u-…`, the same id their extension gets); the backend never stores the email.
+`users.htpasswd` holds password hashes: git-ignored, never commit it.
+
 ## Tests
 
 ```
@@ -62,5 +72,5 @@ images inside API calls), AI-agent detection, blocked tools.
 - Apps with certificate pinning and traffic that avoids the proxy are not seen: the desktop agent
   and an egress firewall cover those.
 - OCR misses very small, blurry, rotated or handwritten text.
-- One gateway serves everyone, so incidents are not per user yet (proxy login / SSO is future work).
+- Per-person identity uses a proxy login file for the demo; a company would use its proxy's SSO instead.
 - Event reporting is capped at 55/min per gateway (backend rate limit); production needs a batch endpoint.

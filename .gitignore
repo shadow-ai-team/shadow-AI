@@ -23,3 +23,4 @@ Thumbs.db
 data/heldout*
 gateway/demo_out/
 gateway/.gateway_device.json
+gateway/users.htpasswd

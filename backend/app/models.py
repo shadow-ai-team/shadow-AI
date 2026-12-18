@@ -13,6 +13,7 @@ class Device(SQLModel, table=True):
     registered_at: datetime
     last_seen: Optional[datetime] = None              # updated by events and heartbeats
     extension_version: str = "unknown"
+    kind: str = "extension"                           # v2: extension | desktop | gateway
 
 
 class Event(SQLModel, table=True):

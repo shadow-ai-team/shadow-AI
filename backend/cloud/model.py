@@ -4,7 +4,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 Cloud = Literal["aws", "azure", "gcp"]
-Kind = Literal["bedrock_agent", "lambda_ai", "sagemaker_endpoint", "azure_openai", "azure_ml",
+Kind = Literal["bedrock_agent", "lambda_ai", "sagemaker_endpoint", "azure_openai", "azure_ai_services", "azure_ml",
                "vertex_endpoint", "vertex_agent"]
 Code = Literal["WILDCARD_ACTION", "ADMIN_ROLE", "DATA_WRITE", "SENSITIVE_DATA_ACCESS",
                "PUBLIC_EXPOSURE", "CROSS_ACCOUNT_TRUST", "PASSROLE", "SECRETS_ACCESS", "NO_OWNER_TAG"]

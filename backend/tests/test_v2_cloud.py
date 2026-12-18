@@ -64,7 +64,7 @@ def test_scan_api_admin_only_and_replaces(client):
     assert client.post("/cloud/scan", json=body).status_code == 403            # viewer
     assert client.post("/cloud/scan", json=body, headers={"Authorization": ""}).status_code == 401
     r = client.post("/cloud/scan", json=body, headers=ADMIN_H).json()
-    assert r == {"scanned": 12, "by_cloud": {"aws": 5, "azure": 4, "gcp": 3}}
+    assert r == {"scanned": 12, "by_cloud": {"aws": 5, "azure": 4, "gcp": 3}, "notes": []}
     client.post("/cloud/scan", json={"clouds": ["aws"]}, headers=ADMIN_H)       # rescan one cloud
     assert len(client.get("/agents").json()) == 12                              # replaced, not doubled
     high = client.get("/agents?min_risk=5").json()
@@ -75,9 +75,14 @@ def test_scan_api_admin_only_and_replaces(client):
     assert client.get("/audit/verify").json()["ok"] is True
 
 
-def test_live_azure_says_not_built(client):
+def test_live_scan_without_cloud_login_fails_cleanly(client, monkeypatch):
+    from cloud import azure
+
+    def no_login():
+        raise RuntimeError("no credential")
+    monkeypatch.setattr(azure, "_token", no_login)
     r = client.post("/cloud/scan", json={"mode": "live", "clouds": ["azure"]}, headers=ADMIN_H)
-    assert r.status_code == 501
+    assert r.status_code == 502 and "cloud login" in r.json()["detail"]
 
 
 def test_overview_and_graph(client, device):

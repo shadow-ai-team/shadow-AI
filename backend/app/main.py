@@ -3,7 +3,9 @@
 Day 3: storage + read endpoints, nonce replay check.
 Day 4: every device POST must be signed (app/security.py: verified_device).
 """
+import hmac
 import json
+import os
 from collections import Counter, defaultdict
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -71,10 +73,16 @@ def register(body: RegisterIn, session: Session = Depends(get_session)) -> dict:
     code = enroll_code()
     if code and body.enroll_code != code:
         raise HTTPException(status_code=403, detail="wrong enrolment code")
+    if body.kind == "gateway":
+        # A gateway may say WHO sent a request, so only a real gateway may register as one.
+        expected = os.getenv("GATEWAY_CODE", "")
+        if len(expected) < 32 or not hmac.compare_digest((body.gateway_code or "").encode(),
+                                                         expected.encode()):
+            raise HTTPException(status_code=403, detail="gateway registration not allowed")
     device_id, device_key = new_device_credentials()
     session.add(Device(device_id=device_id, user_id=user_id_for(body.email),
                        device_key=device_key, registered_at=utcnow(),
-                       extension_version=body.extension_version))
+                       extension_version=body.extension_version, kind=body.kind))
     session.commit()
     return {"device_id": device_id, "device_key": device_key}
 
@@ -104,7 +112,13 @@ def post_event(body: EventIn,
     if body.type == "agent_call" and (not body.ai_tool or not body.agent or not body.action):
         raise HTTPException(status_code=422, detail="agent_call needs ai_tool, agent and action")
 
-    event = Event(device_id=device.device_id, user_id=device.user_id, type=body.type,
+    user_id = device.user_id
+    if body.user_email:
+        # v2 (C19): only a gateway may name the person; the email is hashed at once, never stored
+        if device.kind != "gateway":
+            raise HTTPException(status_code=403, detail="only a gateway may send user_email")
+        user_id = user_id_for(body.user_email)
+    event = Event(device_id=device.device_id, user_id=user_id, type=body.type,
                   ai_tool=body.ai_tool, tool_status=body.tool_status,
                   categories=json.dumps(body.categories),
                   sensitivity_score=body.sensitivity_score, action=body.action,
@@ -435,11 +449,13 @@ def cloud_scan(body: CloudScanIn, role: str = Depends(require_admin),
     (counts only) goes into the audit chain."""
     from cloud import scan as cloud_scanner
     try:
-        records = cloud_scanner.run(body.mode, body.clouds)
+        records, notes = cloud_scanner.run_with_notes(body.mode, body.clouds)
     except NotImplementedError as e:
         raise HTTPException(status_code=501, detail=str(e))
-    except Exception:
-        raise HTTPException(status_code=502, detail="cloud scan failed (check credentials / read-only policy)")
+    except Exception as e:
+        # no login / no SDK: say which, never echo credentials
+        raise HTTPException(status_code=502, detail=f"cloud scan failed: {type(e).__name__} "
+                            "(check the cloud login for the backend window and the read-only role)")
     for old in session.exec(select(CloudAgent).where(CloudAgent.cloud.in_(body.clouds))).all():
         session.delete(old)
     session.flush()
@@ -461,7 +477,7 @@ def cloud_scan(body: CloudScanIn, role: str = Depends(require_admin),
     session.flush()
     audit.append(session, event)
     session.commit()
-    return {"scanned": len(records), "by_cloud": dict(by_cloud)}
+    return {"scanned": len(records), "by_cloud": dict(by_cloud), "notes": notes[:50]}
 
 
 @app.get("/agents", dependencies=[VIEWER])
@@ -542,6 +558,8 @@ def graph(days: int = 14, session: Session = Depends(get_session)) -> dict:
     nodes: dict[str, dict] = {}
     edges: Counter = Counter()
 
+    gateway_users = {d.user_id for d in session.exec(select(Device).where(Device.kind == "gateway")).all()}
+
     def node(nid, label, ntype, risk=None):
         nodes.setdefault(nid, {"id": nid, "label": label, "type": ntype, "risk": risk})
 
@@ -551,9 +569,9 @@ def graph(days: int = 14, session: Session = Depends(get_session)) -> dict:
         if e.type == "agent_call":
             src = f"agent:{e.agent}"
             node(src, e.agent, "ai_agent")
-        elif e.surface == "gateway":
+        elif e.surface == "gateway" and e.user_id in gateway_users:
             src = "gateway"
-            node(src, "gateway (all users)", "device")
+            node(src, "gateway (no login)", "device")
         else:
             src = f"user:{e.user_id}"
             node(src, e.user_id[:8] + "…", "device")

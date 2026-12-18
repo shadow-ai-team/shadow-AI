@@ -44,7 +44,8 @@ class Jasmora:
             body = req.raw_content or b""
         decision = inspect(req.method, req.pretty_host, req.path, dict(req.headers), body,
                            flow.client_conn.peername[0] if flow.client_conn.peername else "unknown",
-                           self.reporter.policy, self.catalog)
+                           self.reporter.policy, self.catalog,
+                           user=(flow.metadata.get("proxyauth") or (None,))[0])
 
         for event in decision.events:
             self.reporter.report(**event)

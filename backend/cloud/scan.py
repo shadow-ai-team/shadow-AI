@@ -25,17 +25,24 @@ def to_record(raw: RawAgent) -> AgentRecord:
                        last_seen=raw.last_seen, risk=risk, risk_reasons=reasons)
 
 
-def run(mode: str = "fixtures", clouds=("aws", "azure", "gcp"), fixtures: Path = FIXTURES) -> list[AgentRecord]:
-    out = []
+def run_with_notes(mode: str = "fixtures", clouds=("aws", "azure", "gcp"),
+                   fixtures: Path = FIXTURES) -> tuple[list[AgentRecord], list[str]]:
+    """Live mode is READ-ONLY. A service we may not read is skipped with a note,
+    so one missing permission does not stop the whole scan."""
+    out, notes = [], []
     for cloud in clouds:
         module = MODULES[cloud]
         if mode == "fixtures":
             with open(fixtures / f"{cloud}.json", encoding="utf-8") as f:
                 raws = module.from_fixture(json.load(f))
         else:
-            raws = module.live()
+            raws = module.live(notes=notes)
         out += [to_record(r) for r in raws]
-    return sorted(out, key=lambda r: (-r.risk, r.name))
+    return sorted(out, key=lambda r: (-r.risk, r.name)), notes
+
+
+def run(mode: str = "fixtures", clouds=("aws", "azure", "gcp"), fixtures: Path = FIXTURES) -> list[AgentRecord]:
+    return run_with_notes(mode, clouds, fixtures)[0]
 
 
 def main():
@@ -44,10 +51,13 @@ def main():
     p.add_argument("--clouds", default="aws,azure,gcp")
     p.add_argument("--json", action="store_true")
     a = p.parse_args()
-    records = run(a.mode, a.clouds.split(","))
+    records, notes = run_with_notes(a.mode, a.clouds.split(","))
+    for n in notes:
+        print(f"note: {n}")
     if a.json:
         print(json.dumps([r.model_dump() for r in records], indent=2))
         return
+    print(f"{len(records)} AI agent(s) found ({a.mode} mode)\n")
     print(f"{'risk':<5}{'cloud':<7}{'name':<22}{'kind':<20}findings")
     for r in records:
         print(f"{r.risk:<5}{r.cloud:<7}{r.name:<22}{r.kind:<20}{', '.join(f.code for f in r.findings)}")

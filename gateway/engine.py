@@ -17,6 +17,7 @@ What it does, per the admin's policy:
 """
 import base64
 import json
+import os
 import re
 from dataclasses import dataclass, field
 from typing import Optional
@@ -212,8 +213,29 @@ def _rewrite_multipart(body: bytes, ctype: str, policy) -> tuple[bytes, set, int
 
 # ---------- the main entry ----------
 
+def user_email_of(user):
+    """Proxy login name -> work email (C19). 'ravi' -> 'ravi@<GATEWAY_USER_DOMAIN>'."""
+    if not user:
+        return None
+    user = str(user).strip().lower()
+    if "@" not in user:
+        user = f"{user}@{os.getenv('GATEWAY_USER_DOMAIN', 'company.test')}"
+    return user if re.fullmatch(r"[^@\s]{1,100}@[^@\s]{1,99}", user) else None
+
+
 def inspect(method: str, host: str, path: str, headers: dict, body: bytes,
-            client_ip: str, policy: dict, catalog: dict) -> Decision:
+            client_ip: str, policy: dict, catalog: dict, user: Optional[str] = None) -> Decision:
+    d = _inspect(method, host, path, headers, body, client_ip, policy, catalog)
+    email = user_email_of(user)
+    if email:
+        for event in d.events:
+            if event["type"] != "agent_call":      # agents are machines, named by their SDK + IP
+                event["user_email"] = email
+    return d
+
+
+def _inspect(method: str, host: str, path: str, headers: dict, body: bytes,
+             client_ip: str, policy: dict, catalog: dict) -> Decision:
     kind, tool = classify(host, catalog)
     if kind == "other":
         return Decision()

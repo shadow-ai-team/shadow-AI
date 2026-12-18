@@ -51,6 +51,9 @@ they touch these flows. Last updated: 11 Dec 2026.
 | 25 | Elevation of privilege | Over-privileged cloud collector credentials | Cloud scan | Read-only List/Get policy (docs/cloud_readonly_policy.json); credentials never stored | Low |
 | 26 | Repudiation | Someone runs or hides a cloud scan | Cloud scan | Admin only; scan summary written to the audit chain | Low |
 | 27 | Repudiation | Demo numbers mistaken for real cloud data | Report | Fixture mode is labelled; AWS live mode is read-only; Azure/GCP live are future work | Low |
+| 28 | Spoofing | A device pretends to be the gateway to blame another person | Backend | `kind: gateway` needs GATEWAY_CODE (constant-time compare); only gateways may send user_email (else 403) | Low |
+| 29 | Information disclosure | Emails of gateway users stored or shown | Backend | Email hashed to the keyed id on arrival, never stored; graph shows `u-…` only | Low |
+| 30 | Spoofing | Someone uses another person's proxy login | Gateway | bcrypt password file (git-ignored); in a company use SSO on the existing proxy | Medium |
 
 ## Known bypasses (accepted for the prototype, stated in the report)
 - Incognito windows or other browsers (fix: enterprise policy to force-install and block others)

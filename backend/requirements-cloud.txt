@@ -1,0 +1,4 @@
+# Only for LIVE cloud scans (python -m cloud.scan --mode live). Not needed for the demo data.
+boto3>=1.34          # AWS (uses your AWS_PROFILE)
+azure-identity>=1.17 # Azure (uses your `az login`)
+google-auth>=2.30    # GCP (uses `gcloud auth application-default login`)

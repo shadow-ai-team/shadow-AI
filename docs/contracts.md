@@ -335,6 +335,16 @@ Risk: start 1; sends secrets +2; sends personal data +1; uses an AI API not in t
 
 `/overview` also returns `gateway_agents` and `incidents_7d.gateway`; `/graph` adds `ai_agent` nodes.
 
+## C19. Who sent it: per-person identity at the gateway
+
+- The gateway registers with `{"email": "gateway@...", "kind": "gateway", "gateway_code": "<GATEWAY_CODE>"}`.
+  The backend accepts `kind: "gateway"` only if `gateway_code` equals the backend's `GATEWAY_CODE` (32+ chars), else 403.
+- Users sign in to the proxy once (`mitmdump --proxyauth @users.htpasswd`, bcrypt hashes; in a company: the existing proxy / SSO).
+- Gateway events (incident, visit) may carry `user_email` (max 200, one `@`). The backend turns it into the keyed id
+  `u-` + HMAC(SERVER_PEPPER, email) **at once** (the same id that person's extension gets) and never stores the email.
+- Only a device of kind `gateway` may send `user_email`; any other device gets 403. `agent_call` events never carry a person.
+- No proxy login → the event keeps the gateway's own id (shown as "gateway (no login)" in `/graph`).
+
 ## Change log
 
 | Date | Change | Agreed by |
@@ -347,3 +357,5 @@ Risk: start 1; sends secrets +2; sends personal data +1; uses an AI API not in t
 | 2026-12-15 | C7/C8 hardened after Sweethe's red team: request body max 64 KB (413); unknown fields rejected (422) on /register, /events, /heartbeat; extension_version max 32 chars; ai_tool must be a lower-case domain name (max 253); categories max 17; extensions max 200 (id max 64, name max 120); enroll_code max 64. The extension already sends exactly these fields, so no change for A or C. | Jhanavi |
 | 2026-12-18 | v2: added C11–C15 (endpoint agent events, cloud AI agent record, new API endpoints, console login, desktop AI app catalog). Console login (C14) is live: every GET except /health needs a Bearer token. | Jhanavi |
 | 2026-12-18 | v2: C16 gateway events (surface, channel, screenshot black-out, /device/policy), C17 admin-only settings, C18 AI agents at the gateway (/ai-agents). Desktop events (C11), cloud scan (C12), /endpoints, /overview, /graph implemented. | Jhanavi |
+| 2026-12-18 | v2: C19 per-person identity at the gateway (kind gateway + GATEWAY_CODE, user_email hashed on arrival). | Jhanavi |
+| 2026-12-18 | v2: live cloud scans (AWS boto3, Azure + GCP read-only REST); kind `azure_ai_services` added to C12; `POST /cloud/scan` also returns `notes` (services skipped for lack of read permission). | Jhanavi |

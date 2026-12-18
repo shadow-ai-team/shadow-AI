@@ -126,57 +126,104 @@ def from_fixture(data: dict) -> list[RawAgent]:
     return out
 
 
-def live(session=None) -> list[RawAgent]:     # pragma: no cover - needs a real AWS account
-    """Read-only discovery with boto3 (install boto3; uses your default AWS profile)."""
+def _try(notes, what, fn, default=None):
+    """Run one read-only call; if we are not allowed (or the service is missing in this
+    region), note it and carry on instead of failing the whole scan."""
+    try:
+        return fn()
+    except Exception as e:                      # botocore ClientError, EndpointConnectionError ...
+        code = getattr(e, "response", {}).get("Error", {}).get("Code", type(e).__name__)
+        if notes is not None:
+            notes.append(f"aws: skipped {what} ({code})")
+        return default
+
+
+def _pages(client, op, key, **kw):
+    """All pages of a List* call."""
+    if client.can_paginate(op):
+        for page in client.get_paginator(op).paginate(**kw):
+            yield from page.get(key, [])
+    else:
+        yield from getattr(client, op)(**kw).get(key, [])
+
+
+def live(session=None, notes=None) -> list[RawAgent]:     # pragma: no cover - needs a real AWS account
+    """Read-only discovery with boto3. Uses the profile in AWS_PROFILE (e.g. "jasmora") and
+    the region in AWS_REGION / AWS_DEFAULT_REGION. Only List/Get/Describe calls
+    (see docs/cloud_readonly_policy.json). Credentials stay in your AWS profile, never here."""
     import boto3
     session = session or boto3.Session()
-    iam = session.client("iam")
-    region = session.region_name or "ap-south-1"
+    region = session.region_name or "us-east-1"
     account = session.client("sts").get_caller_identity()["Account"]
+    iam = session.client("iam")
+    roles: dict = {}
 
     def role_doc(arn):
         name = arn.split("/")[-1]
-        r = iam.get_role(RoleName=name)["Role"]
-        role = {"Arn": arn, "AssumeRolePolicyDocument": r["AssumeRolePolicyDocument"],
+        if name in roles:
+            return name
+        r = _try(notes, f"IAM role {name}", lambda: iam.get_role(RoleName=name)["Role"])
+        if r is None:
+            roles[name] = {"Arn": arn, "AssumeRolePolicyDocument": {}, "Tags": [],
+                           "AttachedPolicies": [], "PolicyDocuments": []}
+            return name
+        role = {"Arn": arn, "AssumeRolePolicyDocument": r.get("AssumeRolePolicyDocument", {}),
                 "Tags": r.get("Tags", []), "AttachedPolicies": [], "PolicyDocuments": []}
-        for p in iam.list_attached_role_policies(RoleName=name)["AttachedPolicies"]:
+        for p in _try(notes, f"policies of {name}",
+                      lambda: list(_pages(iam, "list_attached_role_policies", "AttachedPolicies",
+                                          RoleName=name)), []):
             role["AttachedPolicies"].append({"PolicyName": p["PolicyName"]})
-            pol = iam.get_policy(PolicyArn=p["PolicyArn"])["Policy"]
-            ver = iam.get_policy_version(PolicyArn=p["PolicyArn"], VersionId=pol["DefaultVersionId"])
-            role["PolicyDocuments"].append(ver["PolicyVersion"]["Document"])
-        for pname in iam.list_role_policies(RoleName=name)["PolicyNames"]:
-            role["PolicyDocuments"].append(iam.get_role_policy(RoleName=name, PolicyName=pname)["PolicyDocument"])
-        return name, role
+            doc = _try(notes, f"policy {p['PolicyName']}", lambda: iam.get_policy_version(
+                PolicyArn=p["PolicyArn"],
+                VersionId=iam.get_policy(PolicyArn=p["PolicyArn"])["Policy"]["DefaultVersionId"]
+            )["PolicyVersion"]["Document"])
+            if doc:
+                role["PolicyDocuments"].append(doc)
+        for pname in _try(notes, f"inline policies of {name}",
+                          lambda: list(_pages(iam, "list_role_policies", "PolicyNames", RoleName=name)), []):
+            doc = _try(notes, f"inline policy {pname}",
+                       lambda: iam.get_role_policy(RoleName=name, PolicyName=pname)["PolicyDocument"])
+            if doc:
+                role["PolicyDocuments"].append(doc)
+        roles[name] = role
+        return name
 
-    data = {"account": account, "region": region, "roles": {}, "bedrock_agents": [],
-            "lambda_functions": [], "sagemaker_endpoints": [], "data_stores": []}
+    data = {"account": account, "region": region, "roles": roles, "bedrock_agents": [],
+            "lambda_functions": [], "sagemaker_endpoints": [], "data_stores": [],
+            "scanned_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat()}
+
     ba = session.client("bedrock-agent")
-    for s in ba.list_agents().get("agentSummaries", []):
-        a = ba.get_agent(agentId=s["agentId"])["agent"]
-        name, role = role_doc(a["agentResourceRoleArn"])
-        data["roles"][name] = role
-        data["bedrock_agents"].append({"agentId": a["agentId"], "agentName": a["agentName"],
-                                       "foundationModel": a.get("foundationModel"),
-                                       "agentResourceRoleArn": a["agentResourceRoleArn"]})
-    for f in session.client("lambda").list_functions().get("Functions", []):
-        name, role = role_doc(f["Role"])
-        data["roles"][name] = role
+    for s in _try(notes, "Bedrock agents", lambda: list(_pages(ba, "list_agents", "agentSummaries")), []):
+        a = _try(notes, f"Bedrock agent {s.get('agentName')}", lambda: ba.get_agent(agentId=s["agentId"])["agent"])
+        if a and a.get("agentResourceRoleArn"):
+            role_doc(a["agentResourceRoleArn"])
+            data["bedrock_agents"].append({"agentId": a["agentId"], "agentName": a["agentName"],
+                                           "foundationModel": a.get("foundationModel"),
+                                           "agentResourceRoleArn": a["agentResourceRoleArn"]})
+
+    lam = session.client("lambda")
+    for f in _try(notes, "Lambda functions", lambda: list(_pages(lam, "list_functions", "Functions")), []):
+        role_doc(f["Role"])
         data["lambda_functions"].append({"FunctionName": f["FunctionName"], "Role": f["Role"]})
+
     sm = session.client("sagemaker")
-    for e in sm.list_endpoints().get("Endpoints", []):
-        cfg = sm.describe_endpoint(EndpointName=e["EndpointName"])
-        model = sm.describe_endpoint_config(EndpointConfigName=cfg["EndpointConfigName"])
-        variant = model["ProductionVariants"][0]["ModelName"]
-        role_arn = sm.describe_model(ModelName=variant)["ExecutionRoleArn"]
-        name, role = role_doc(role_arn)
-        data["roles"][name] = role
-        data["sagemaker_endpoints"].append({"EndpointName": e["EndpointName"],
-                                            "ExecutionRoleArn": role_arn, "model": variant})
+    for e in _try(notes, "SageMaker endpoints", lambda: list(_pages(sm, "list_endpoints", "Endpoints")), []):
+        def details(e=e):
+            cfg = sm.describe_endpoint(EndpointName=e["EndpointName"])
+            conf = sm.describe_endpoint_config(EndpointConfigName=cfg["EndpointConfigName"])
+            model = conf["ProductionVariants"][0]["ModelName"]
+            return model, sm.describe_model(ModelName=model)["ExecutionRoleArn"]
+        got = _try(notes, f"SageMaker endpoint {e['EndpointName']}", details)
+        if got:
+            role_doc(got[1])
+            data["sagemaker_endpoints"].append({"EndpointName": e["EndpointName"],
+                                                "ExecutionRoleArn": got[1], "model": got[0]})
+
     s3 = session.client("s3")
-    for b in s3.list_buckets().get("Buckets", []):
+    for b in _try(notes, "S3 buckets", lambda: s3.list_buckets().get("Buckets", []), []):
         try:
             tags = {t["Key"]: t["Value"] for t in s3.get_bucket_tagging(Bucket=b["Name"])["TagSet"]}
         except Exception:
-            tags = {}
+            tags = {}                     # no tags is normal
         data["data_stores"].append({"type": "s3_bucket", "name": b["Name"], "tags": tags})
     return from_fixture(json.loads(json.dumps(data, default=str)))

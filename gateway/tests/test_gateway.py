@@ -257,3 +257,22 @@ def test_small_dark_mode_notepad_screenshot():
     res = redact_image(buf.getvalue(), POL)
     assert {"PAN", "AWS_KEY"} <= set(res.hidden)
     assert len(res.data) == len(buf.getvalue())
+
+
+def test_proxy_login_names_the_person():
+    d = inspect("POST", "chatgpt.com", "/backend-api/conversation", {"content-type": "application/json"},
+                chatgpt_body("PAN ABCDE1234F"), "10.0.0.12", POL, CAT, user="Ravi.Kumar@Company.test")
+    assert d.events[0]["user_email"] == "ravi.kumar@company.test"
+    d = inspect("POST", "chatgpt.com", "/c", {"content-type": "application/json"},
+                chatgpt_body("PAN ABCDE1234F"), "10.0.0.12", POL, CAT, user="ravi")
+    assert d.events[0]["user_email"] == "ravi@company.test"
+    d = inspect("POST", "chatgpt.com", "/c", {"content-type": "application/json"},
+                chatgpt_body("PAN ABCDE1234F"), "10.0.0.12", POL, CAT)
+    assert "user_email" not in d.events[0]                      # no login: no person
+
+
+def test_agents_are_not_given_a_person():
+    body = json.dumps({"model": "gpt-4o", "messages": [{"role": "user", "content": "hi"}]}).encode()
+    d = inspect("POST", "api.openai.com", "/v1/chat/completions", {"content-type": "application/json"},
+                body, "10.0.0.12", POL, CAT, user="ravi")
+    assert "user_email" not in d.events[0]

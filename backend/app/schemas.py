@@ -27,6 +27,9 @@ class RegisterIn(Strict):
     email: str = Field(min_length=3, max_length=200)
     extension_version: str = VERSION
     enroll_code: Optional[str] = Field(None, max_length=64)
+    # v2 (C19): a gateway registers as kind "gateway" and must prove it with GATEWAY_CODE
+    kind: Literal["extension", "desktop", "gateway"] = "extension"
+    gateway_code: Optional[str] = Field(None, max_length=128)
 
 
 class ExtensionItem(Strict):
@@ -60,6 +63,10 @@ class EventIn(Strict):
     # v2 (C18): AI agents seen at the gateway calling AI APIs (no prompt text, ever)
     agent: Optional[str] = Field(None, max_length=80, pattern=r"^[A-Za-z0-9._:@ /()\-]+$")
     model: Optional[str] = Field(None, max_length=80, pattern=r"^[A-Za-z0-9._:/\-]+$")
+    # v2 (C19): the person behind a gateway request (from the proxy login). Only a
+    # registered GATEWAY may send it; the backend turns it into the keyed user id at once
+    # and never stores the email.
+    user_email: Optional[str] = Field(None, min_length=3, max_length=200, pattern=r"^[^@\s]+@[^@\s]+$")
     ai_tool: Optional[str] = Field(None, max_length=253, pattern=AI_TOOL_RE)
     tool_status: Optional[Literal["approved", "unapproved", "unknown"]] = None
     categories: list[str] = Field(default_factory=list, max_length=len(CATEGORIES))
