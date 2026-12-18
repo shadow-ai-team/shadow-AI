@@ -24,7 +24,7 @@ align-items:center;justify-content:center;height:100vh}}.c{{max-width:560px;padd
 border:1px solid #4A1D3A;border-radius:16px;background:#140810}}h1{{color:#FF3EB5;margin:0 0 12px}}
 p{{line-height:1.5}}small{{color:#E07BC0}}</style></head><body><div class="c">
 <h1>Jasmora stopped this</h1><p>{message}</p>
-<p>Nothing was sent. Remove the sensitive data and try again, or ask your security team.</p>
+<p>{advice}</p>
 <small>Use AI freely. Leak nothing.</small></div></body></html>"""
 
 # headers that would make the server reject a body we changed
@@ -57,8 +57,13 @@ class Jasmora:
         if decision.action == "block":
             wants_html = "text/html" in req.headers.get("accept", "")
             if wants_html:
+                tool_blocked = "blocked by your company" in decision.message
+                advice = ("Ask your security team if you need this tool for your work."
+                          if tool_blocked else
+                          "Nothing was sent. Remove the sensitive data and try again, "
+                          "or ask your security team.")
                 flow.response = http.Response.make(
-                    403, BLOCK_PAGE.format(message=html.escape(decision.message)),
+                    403, BLOCK_PAGE.format(message=html.escape(decision.message), advice=advice),
                     {"Content-Type": "text/html; charset=utf-8"})
             else:
                 flow.response = http.Response.make(

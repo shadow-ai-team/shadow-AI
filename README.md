@@ -34,9 +34,11 @@ pytest                            # run the tests
 ## Run everything with Docker (backend + dashboard)
 
 ```powershell
-copy backend\.env.example backend\.env    # then set SERVER_PEPPER
-docker compose up --build
+copy backend\.env.example backend\.env    # then set SERVER_PEPPER, ADMIN_TOKEN, VIEWER_TOKEN
+docker compose --env-file backend/.env up --build
 ```
+- `--env-file` lets compose hand the dashboard ONLY the viewer token (`CONSOLE_TOKEN`);
+  the pepper and the admin token stay in the backend container.
 - Backend: http://localhost:8000/docs
 - Dashboard: http://localhost:8501
 - Both are bound to 127.0.0.1, so only this laptop can reach them.
