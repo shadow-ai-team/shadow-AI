@@ -302,6 +302,9 @@ def inspect(method: str, host: str, path: str, headers: dict, body: bytes,
         if SEVERITY[img_action] > SEVERITY[action]:
             action = img_action
 
+    if channel == "image" and new_body is not None and SEVERITY[action] < SEVERITY["redact"]:
+        action = "redact"                # we changed the picture, so report it as redacted
+
     if action == "block":
         d.action = "block"
         d.message = (f"{tool} is blocked by your company's AI policy." if status == "blocked" else

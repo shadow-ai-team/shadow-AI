@@ -4,6 +4,8 @@
 # Dashboard: http://localhost:8501
 #
 # Secrets come from backend/.env (never committed). Copy backend/.env.example first.
+# v2: start with   docker compose --env-file backend/.env up --build
+# so the dashboard gets ONLY the viewer token (CONSOLE_TOKEN), never the pepper or admin token.
 services:
   backend:
     build:
@@ -25,6 +27,7 @@ services:
       dockerfile: dashboard/Dockerfile
     environment:
       API_BASE: http://backend:8000             # inside Docker, the backend is called "backend"
+      CONSOLE_TOKEN: ${VIEWER_TOKEN:-}          # v2 (C14): read-only login for the dashboard
     ports:
       - "127.0.0.1:8501:8501"
     depends_on:
