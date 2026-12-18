@@ -20,4 +20,4 @@ data/_gitleaks_report.json
 .DS_Store
 Thumbs.db
 # held-out test sets and their results (never commit, never share the seed)
-data/heldout*
+data/heldout*gateway/.gateway_device.json

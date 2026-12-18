@@ -23,6 +23,14 @@ uvicorn app.main:app --reload     # then open http://localhost:8000/health
 pytest                            # run the tests
 ```
 
+## v2 (Jasmora) quick start
+
+- `backend/.env` needs `ADMIN_TOKEN` and `VIEWER_TOKEN` (32+ characters each) besides `SERVER_PEPPER`.
+  The dashboard and every GET call send `Authorization: Bearer <token>`.
+- The database changed in v2: run `python seed.py --reset` once (we don't migrate).
+- `python -m cloud.scan --mode fixtures` lists the 12 demo cloud AI agents.
+- Gateway (no install on laptops, screenshots, AI agents): see `gateway/README.md`.
+
 ## Run everything with Docker (backend + dashboard)
 
 ```powershell

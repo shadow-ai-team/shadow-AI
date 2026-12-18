@@ -1,0 +1,45 @@
+{
+  "azure:contoso-demo-sub:azure-openai:contoso-gpt": [
+    "ADMIN_ROLE",
+    "NO_OWNER_TAG",
+    "PUBLIC_EXPOSURE"
+  ],
+  "gcp:demo-project-123:vertex-endpoint:demand-forecast": [
+    "ADMIN_ROLE",
+    "NO_OWNER_TAG",
+    "PUBLIC_EXPOSURE"
+  ],
+  "aws:111122223333:bedrock-agent:AGT01": [
+    "DATA_WRITE",
+    "NO_OWNER_TAG",
+    "SENSITIVE_DATA_ACCESS",
+    "WILDCARD_ACTION"
+  ],
+  "azure:contoso-demo-sub:azure-ml:fraud-ml": [
+    "PUBLIC_EXPOSURE",
+    "SECRETS_ACCESS",
+    "SENSITIVE_DATA_ACCESS"
+  ],
+  "aws:111122223333:bedrock-agent:AGT02": [
+    "CROSS_ACCOUNT_TRUST",
+    "NO_OWNER_TAG",
+    "SENSITIVE_DATA_ACCESS"
+  ],
+  "aws:111122223333:sagemaker-endpoint:churn-model": [
+    "PASSROLE",
+    "SENSITIVE_DATA_ACCESS"
+  ],
+  "gcp:demo-project-123:vertex-agent:crm-assistant": [
+    "SECRETS_ACCESS",
+    "SENSITIVE_DATA_ACCESS"
+  ],
+  "aws:111122223333:lambda-ai:invoice-summariser": [
+    "DATA_WRITE"
+  ],
+  "azure:contoso-demo-sub:azure-openai:meeting-notes-bot": [
+    "DATA_WRITE"
+  ],
+  "aws:111122223333:bedrock-agent:AGT03": [],
+  "azure:contoso-demo-sub:azure-openai:policy-qa": [],
+  "gcp:demo-project-123:vertex-endpoint:translate-helper": []
+}

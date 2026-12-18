@@ -1,0 +1,20 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "JasmoraReadOnlyAIDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "sts:GetCallerIdentity",
+        "bedrock:ListAgents", "bedrock:GetAgent",
+        "lambda:ListFunctions",
+        "sagemaker:ListEndpoints", "sagemaker:DescribeEndpoint",
+        "sagemaker:DescribeEndpointConfig", "sagemaker:DescribeModel",
+        "iam:GetRole", "iam:ListAttachedRolePolicies", "iam:GetPolicy",
+        "iam:GetPolicyVersion", "iam:ListRolePolicies", "iam:GetRolePolicy",
+        "s3:ListAllMyBuckets", "s3:GetBucketTagging"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

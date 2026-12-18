@@ -1,0 +1,90 @@
+{
+  "project": "demo-project-123",
+  "scanned_at": "2026-12-18T09:00:00Z",
+  "data_stores": [
+    {
+      "type": "bigquery_dataset",
+      "name": "customers",
+      "labels": {
+        "sensitivity": "high"
+      }
+    },
+    {
+      "type": "gcs_bucket",
+      "name": "translation-cache",
+      "labels": {}
+    }
+  ],
+  "endpoints": [
+    {
+      "displayName": "demand-forecast",
+      "kind": "vertex_endpoint",
+      "region": "asia-south1",
+      "model": "gemini-1.5-pro",
+      "serviceAccount": "forecast-sa@demo-project-123.iam.gserviceaccount.com",
+      "labels": {},
+      "invokers": [
+        "allUsers"
+      ]
+    },
+    {
+      "displayName": "crm-assistant",
+      "kind": "vertex_agent",
+      "region": "asia-south1",
+      "model": "gemini-1.5-flash",
+      "serviceAccount": "crm-sa@demo-project-123.iam.gserviceaccount.com",
+      "labels": {
+        "owner": "sales-ops"
+      },
+      "invokers": []
+    },
+    {
+      "displayName": "translate-helper",
+      "kind": "vertex_endpoint",
+      "region": "asia-south1",
+      "model": "gemini-1.5-flash",
+      "serviceAccount": "translate-sa@demo-project-123.iam.gserviceaccount.com",
+      "labels": {
+        "owner": "localisation"
+      },
+      "invokers": []
+    }
+  ],
+  "iamBindings": [
+    {
+      "role": "roles/editor",
+      "members": [
+        "serviceAccount:forecast-sa@demo-project-123.iam.gserviceaccount.com"
+      ],
+      "resource": "projects/demo-project-123"
+    },
+    {
+      "role": "roles/bigquery.dataViewer",
+      "members": [
+        "serviceAccount:crm-sa@demo-project-123.iam.gserviceaccount.com"
+      ],
+      "resource": "projects/demo-project-123/datasets/customers"
+    },
+    {
+      "role": "roles/secretmanager.secretAccessor",
+      "members": [
+        "serviceAccount:crm-sa@demo-project-123.iam.gserviceaccount.com"
+      ],
+      "resource": "projects/demo-project-123/secrets/crm-api-key"
+    },
+    {
+      "role": "roles/storage.objectViewer",
+      "members": [
+        "serviceAccount:translate-sa@demo-project-123.iam.gserviceaccount.com"
+      ],
+      "resource": "buckets/translation-cache"
+    },
+    {
+      "role": "roles/aiplatform.user",
+      "members": [
+        "serviceAccount:translate-sa@demo-project-123.iam.gserviceaccount.com"
+      ],
+      "resource": "projects/demo-project-123"
+    }
+  ]
+}

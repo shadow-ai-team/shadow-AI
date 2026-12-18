@@ -24,15 +24,23 @@ def _iso(ts):
 
 
 def canonical(event: Event) -> str:
-    """The exact text we hash: fixed key order, no spaces, times in UTC."""
-    return json.dumps({
+    """The exact text we hash: fixed key order, no spaces, times in UTC.
+    v2 fields (surface, channel) are added only when they differ from the v1
+    default, so chains written before v2 still verify."""
+    data = {
         "id": event.id, "device_id": event.device_id, "user_id": event.user_id,
         "type": event.type, "ai_tool": event.ai_tool, "tool_status": event.tool_status,
         "categories": event.categories, "sensitivity_score": event.sensitivity_score,
         "action": event.action, "reason_code": event.reason_code,
         "needs_review": event.needs_review, "timestamp": _iso(event.timestamp),
         "received_at": _iso(event.received_at),
-    }, sort_keys=True, separators=(",", ":"))
+    }
+    if getattr(event, "surface", "browser") not in (None, "browser"):
+        data["surface"] = event.surface
+    for field in ("channel", "agent", "model"):
+        if getattr(event, field, None):
+            data[field] = getattr(event, field)
+    return json.dumps(data, sort_keys=True, separators=(",", ":"))
 
 
 def entry_hash(prev_hash: str, event: Event) -> str:

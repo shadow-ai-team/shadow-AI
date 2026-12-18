@@ -86,6 +86,21 @@ def main():
             check(f"Read {path} with no token", c.get(path).status_code, 401)
         bad = VIEWER_TOKEN[:-1] + ("x" if VIEWER_TOKEN[-1:] != "x" else "y")
         check("Token with one character changed", c.get("/stats", headers={"Authorization": f"Bearer {bad}"}).status_code, 401)
+        # v2: settings, cloud scan, gateway / desktop / agent events
+        # (a fresh device: the flood above used up the first device's rate limit)
+        dev = c.post("/register", json={"email": "redteam-v2@company.test"}).json()
+        admin_only = {"rules": {"PAN": "allow"}}
+        check("Viewer tries to loosen settings (PAN -> allow)", c.put("/settings", json=admin_only, headers=viewer).status_code, 403)
+        check("No token tries to change settings", c.put("/settings", json=admin_only).status_code, 401)
+        check("Viewer tries to run a cloud scan", c.post("/cloud/scan", json={}, headers=viewer).status_code, 403)
+        check("Settings with a made-up data type", c.put("/settings", json={"rules": {"EVIL": "allow"}},
+              headers={"Authorization": f"Bearer {os.getenv('ADMIN_TOKEN', '')}"}).status_code, 422)
+        check("Desktop incident smuggling prompt text", post(c, dev, event(surface="desktop", ai_tool="desktop:chatgpt", text="PAN ABCDE1234F")), 422)
+        check("Local agent inventory with env vars (API keys)", post(c, dev, event(type="agent_inventory", surface="desktop", agents=[{"source": "cursor_mcp", "kind": "mcp_server", "name": "db", "command": "npx", "env": {"KEY": "x"}}])), 422)
+        check("Local agent command with arguments", post(c, dev, event(type="agent_inventory", surface="desktop", agents=[{"source": "cursor_mcp", "kind": "mcp_server", "name": "db", "command": "npx -y secret"}])), 422)
+        check("51 desktop apps", post(c, dev, event(type="app_inventory", surface="desktop", apps=[{"id": "chatgpt", "name": "x"}] * 51)), 422)
+        check("Desktop app not in the catalog", post(c, dev, event(surface="desktop", ai_tool="desktop:evil-app")), 422)
+        check("Agent name with injection characters", post(c, dev, event(type="agent_call", surface="gateway", ai_tool="api.openai.com", agent="x; DROP TABLE events", action="allowed")), 422)
         check("Audit chain still intact after attacks", c.get("/audit/verify", headers=viewer).json().get("ok"), True)
 
     lines = ["# Backend red-team results", "",

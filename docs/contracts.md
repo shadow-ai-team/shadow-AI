@@ -302,6 +302,39 @@ Device nodes use `user_id` (the keyed hash), **never** an email.
 ```
 Include at least: chatgpt, claude, copilot (Windows), cursor, vscode (Copilot), windsurf, perplexity, ollama, lmstudio, notion (AI), zoom (AI companion), slack (AI). `catalog_tool` links to the v1 `data/ai_catalog.json` entry so the **vendor risk score is reused**.
 
+
+## C16. Gateway events (added 18 Dec after the Accenture MD's feedback)
+
+The gateway (folder `gateway/`) registers once like a device and signs its events exactly as in C7.
+- Every event may carry `"surface": "browser" | "gateway" | "desktop"` (default browser).
+- `"channel": "text" | "image" | "clipboard"`: image = found inside a screenshot by OCR.
+- Gateway incidents have no user (one gateway serves everyone); user mapping via proxy/SSO login is future work.
+- Screenshots: sensitive words are **blacked out** in the image (redact/block categories) and the
+  cleaned image is sent on; on an unapproved/blocked tool the upload is blocked instead.
+- `GET /device/policy` (signed, empty body) returns the current settings (C17) for the gateway and the extension.
+
+## C17. Settings (admin only)
+
+| Method & path | Role | Body / returns |
+|---|---|---|
+| `GET /settings` | viewer | `{rules:{CATEGORY: allow\|warn\|redact\|block}, unapproved_tool_with_any_sensitive, default, tool_status:{domain: approved\|unapproved\|blocked}, updated_at}` |
+| `PUT /settings` | **admin** (viewer 403) | any of `rules`, `unapproved_tool_with_any_sensitive`, `tool_status`; unknown keys 422 → `{ok, changed:[...], settings}` |
+| `GET /settings/history` | viewer | `[{timestamp, by, changed:[...]}]` |
+
+Every change is a `settings_change` entry in the audit chain. `tool_status` overrides the catalog everywhere (inventory, gateway, extension).
+
+## C18. AI agents seen at the gateway
+
+Agents (scripts, bots, LangChain apps) calling AI APIs (api.openai.com, api.anthropic.com, Bedrock,
+Azure OpenAI, Gemini API ...) are recorded as `type: "agent_call"` events:
+`{ai_tool: "<api host>", agent: "<sdk> @ <client ip>", model, categories, action, surface:"gateway"}`.
+`agent` max 80 chars `[A-Za-z0-9._:@ /()-]`, `model` max 80 chars. The agent's own API key is never sent.
+
+`GET /ai-agents` (viewer) → `[{agent, calls, apis, models, data_types:{CATEGORY:n}, redacted, blocked, risk, risk_reasons, last_seen}]`.
+Risk: start 1; sends secrets +2; sends personal data +1; uses an AI API not in the catalog +1; cap 5.
+
+`/overview` also returns `gateway_agents` and `incidents_7d.gateway`; `/graph` adds `ai_agent` nodes.
+
 ## Change log
 
 | Date | Change | Agreed by |
@@ -313,3 +346,4 @@ Include at least: chatgpt, claude, copilot (Windows), cursor, vscode (Copilot), 
 | 2026-12-10 | C5: retention_class added. C8: /catalog, risk + risk_reasons on /inventory, 429 rate limit, ext_inventory replaces the device's list, audit reason text. | Jhanavi |
 | 2026-12-15 | C7/C8 hardened after Sweethe's red team: request body max 64 KB (413); unknown fields rejected (422) on /register, /events, /heartbeat; extension_version max 32 chars; ai_tool must be a lower-case domain name (max 253); categories max 17; extensions max 200 (id max 64, name max 120); enroll_code max 64. The extension already sends exactly these fields, so no change for A or C. | Jhanavi |
 | 2026-12-18 | v2: added C11–C15 (endpoint agent events, cloud AI agent record, new API endpoints, console login, desktop AI app catalog). Console login (C14) is live: every GET except /health needs a Bearer token. | Jhanavi |
+| 2026-12-18 | v2: C16 gateway events (surface, channel, screenshot black-out, /device/policy), C17 admin-only settings, C18 AI agents at the gateway (/ai-agents). Desktop events (C11), cloud scan (C12), /endpoints, /overview, /graph implemented. | Jhanavi |
