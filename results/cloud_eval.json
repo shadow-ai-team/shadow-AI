@@ -1,0 +1,11 @@
+{
+  "agents_scanned": 12,
+  "findings_expected": 22,
+  "true_positives": 22,
+  "false_positives": 0,
+  "false_negatives": 0,
+  "precision_pct": 100.0,
+  "recall_pct": 100.0,
+  "disagreements": [],
+  "note": "Measured on planted fixtures, not a real cloud account."
+}
