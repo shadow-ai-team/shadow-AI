@@ -1,6 +1,6 @@
 # Compliance mapping
 
-Maps each feature of Shadow AI to three references:
+Maps each feature of Jasmora (formerly Shadow AI) to three references:
 
 - **OWASP LLM02:2025** Sensitive Information Disclosure (the "LLM02" column)
 - **NIST AI 600-1** (Generative AI Profile) risks **Data Privacy** and **Information Security** (the "NIST" column)
@@ -47,28 +47,48 @@ Last updated: 2026-12-14 (Manishka, Day 6). Numbers come from `results/metrics.c
 | 19 | **Rate limit**: 60 requests per device per minute (429) | Secure System Configuration | IS | s.8(5) | `backend/app/ratelimit.py` |
 | 20 | **Tamper-evident audit log**: hash chain with `/audit/verify` | Secure System Configuration | IS | s.8(5); s.8(6) (evidence if a breach is investigated) | `backend/app/audit.py`, `backend/redteam.py` |
 | 21 | **Heartbeat**: a device silent for more than 3 minutes shows as "possibly disabled" | Access Controls | IS | s.8(4) | `extension/src/background/index.ts`, `backend/app/main.py` |
-| 22 | **Dashboard**: inventory, incidents, trends, devices (metadata only) | User Education and Transparency: the security team sees where risk is | DP, IS | s.8(4) | `dashboard/app.py` |
+| 22 | **Dashboard** (the Jasmora console): overview, incidents, AI agents, cloud agents, endpoints, AI map, inventory, trends, devices, evaluation (metadata only; times shown in IST) | User Education and Transparency: the security team sees where risk is | DP, IS | s.8(4) | `dashboard/app.py` |
 | 23 | **Measured accuracy**: precision, recall, false positives, baselines, red team | Sanitization: shows how well it works and where it fails | IS | s.8(4) (shows "appropriate" measures are tested) | `eval/evaluate.py`, `results/` |
+| 24 | **Gateway** (proxy): AI traffic from any app on a laptop is checked, redacted or blocked at the network, with a Jasmora block page | Sanitization, Access Controls: one choke point instead of relying on each browser | DP, IS | s.8(4), s.8(5) | `gateway/jasmora_addon.py`, `gateway/engine.py`, `gateway/tests/` |
+| 25 | **Screenshot black-out**: OCR finds sensitive values in images and paints them over before the image leaves | Sanitization: covers data that is typed into a picture, not text | DP, IS | s.8(5) | `gateway/image_redact.py`, `eval/screenshot_eval.py` |
+| 26 | **Console login and roles**: admin token and viewer token on every read; only the admin can change anything | Access Controls | IS | s.8(4), s.8(5) | `backend/app/auth.py`, `dashboard/api.py`, `docs/contracts.md` (C14) |
+| 27 | **Admin-only Settings** (rules per data type, tool approved / unapproved / blocked); every change is written to the audit chain and listed in a change history | Access Controls, Secure System Configuration: who changed which rule is on record | IS | s.8(4); s.8(6) (evidence) | `backend/app/settings.py`, `dashboard/app.py` (Settings), `docs/contracts.md` (C17) |
+| 28 | **AI agents and desktop apps**: scripts that call AI APIs through the gateway, desktop AI apps and local agents (MCP servers, models) per laptop | Access Controls, User Education and Transparency: shows non-browser AI use | DP, IS | s.8(1), s.8(4) | `gateway/reporter.py`, `data/ai_desktop_apps.json`, `GET /ai-agents`, `GET /endpoints` |
+| 29 | **Cloud AI agents** (AWS, Azure, GCP): who an agent acts as, which data it can reach, over-broad permissions and risk reasons; read-only scan | Access Controls: finds an AI agent with more access than it needs | IS | s.8(4), s.8(5) | `backend/cloud/`, `data/cloud_fixtures/`, `docs/cloud_readonly_policy.json`, `eval/cloud_eval.py` |
 
 ## What the evidence shows today
 
-Dev set (`results/metrics.csv`, synthetic data made by our own generator, so treat as a best case):
+Detector numbers come from `docs/evaluation.md` and `results/`. All data is synthetic.
 
-| Group | Precision | Recall |
-| --- | --- | --- |
-| Personal data (8 categories: IDs, finance, email, phone) | 92.9% | 97.9% |
-| Secrets (keys, JWT, private key, high entropy) | 94.3% | 84.7% |
-| SOURCE_CODE | n/a (0 found) | 0.0% (7 missed) |
+| Set | Precision | Recall | F1 | False alarms per 100 clean prompts |
+| --- | --- | --- | --- | --- |
+| Development (300 prompts, seed 42), normalizer on | 100.0% | 100.0% | 100.0% | 0.0 |
+| Red team (40 tricks, seed 50), normalizer on | 100.0% | 100.0% | 100.0% | n/a |
+| **Held-out (300 prompts, private seed)** | **98.2%** | **99.4%** | **98.8%** | **0.0** |
+
+Speed on the held-out set: median 0.22 ms, 95th percentile 0.93 ms per prompt.
+
+Normalizer switched off (row 5): development recall falls from 100.0% to 82.0%, and red-team recall from 100.0% to 20.0%. That is the evidence that the normalizer matters.
+
+Two v2 measurements (`docs/evaluation.md`, "v2"):
+
+| Measure | Result |
+| --- | --- |
+| Screenshot black-out (50 fake screenshots, 125 fake values, light and dark, three font sizes) | 93.6% of sensitive values blacked out; 100.0% of clean words left readable; about 1.1 s per image |
+| Cloud AI agent scan on planted fixtures (12 agents, 22 planted findings) | precision 100.0%, recall 100.0% |
+
+**Read these carefully.** The development and red-team sets were used while tuning, so their 100% is an "after tuning" number. The held-out result is the one to quote, and even it shares sentence shapes with the development set (about 70% of held-out prompts), so it is somewhat optimistic. The cloud 100% is on fixtures we wrote ourselves.
 
 ## Honest limits (read before showing this to anyone)
 
-1. **Red team on `main` caught 2 of 40 tricks (recall 5.0%).** Encoded, split, other-script and spelled-out data mostly gets through. See `docs/redteam_dataset.md`. Row 5 (normalizer) helps with some tricks, not these.
-2. **SOURCE_CODE is not detected for Python code** (0 of 7). Row 4 is only partly true.
-3. **The dev numbers use synthetic prompts from our own generator.** Real prompts will behave differently. A held-out set is still to do.
-4. **Known bypasses** (`docs/threat_model.md`): incognito or other browsers, phones and personal laptops, and retyping data with tricks the detectors miss. A signed event proves a device sent it, not that a user was honest.
-5. **Dashboard has no login or roles yet.** `docs/threat_model.md` lists login/RBAC, HTTPS and managed device keys as top fixes.
-6. **No automatic deletion.** The backend keeps event metadata and has no purge job, so s.8(7) (erase when the purpose is served) is not met by a mechanism. Metadata only, but `user_id` still links events to one person.
-7. **Employee notice is one line** (on `extension/src/register/register.html`: prompts never leave the browser, only metadata is sent). That is not a full DPDP s.5 notice.
+1. **The red-team 40/40 is "after tuning".** The tricks were seen, the misses were fixed, and then the set was re-run. New tricks will get through. The held-out score (98.2% precision, 99.4% recall) is the fairer number, and it is still on synthetic prompts that share templates with the development set.
+2. **Screenshots: 93.6%, not 100%.** In our test every miss was a long OpenAI key whose last few characters stayed visible, because the OCR stopped before the end. Real screenshots (compression, mixed fonts, low contrast, small text) are harder than our clean, machine-drawn ones.
+3. **Cloud agent results are on planted fixtures.** They show the rules do what we designed; they do not show what a real AWS, Azure or GCP account would reveal. The scan is read-only.
+4. **Real prompts will behave differently** from synthetic ones. Treat all accuracy numbers as best case.
+5. **Known bypasses** (`docs/threat_model.md`): incognito or other browsers without the extension, phones and personal laptops that do not use the gateway, and retyping data with tricks the detectors miss. A signed event proves a device sent it, not that a user was honest. The gateway only helps on devices that actually route through it.
+6. **Login is two shared tokens (admin and viewer).** That is access control, but there is no per-person identity, no single sign-on and no token rotation yet, and the demo runs over plain HTTP. HTTPS, managed device keys and per-user accounts remain top fixes.
+7. **No automatic deletion.** The backend keeps event metadata and has no purge job, so s.8(7) (erase when the purpose is served) is not met by a mechanism. Metadata only, but `user_id` still links events to one person.
+8. **Employee notice is one line** (on `extension/src/register/register.html`: prompts never leave the browser, only metadata is sent). That is not a full DPDP s.5 notice.
 
 ## DPDP notes
 
